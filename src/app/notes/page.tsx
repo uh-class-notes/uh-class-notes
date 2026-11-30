@@ -1,4 +1,4 @@
-import { Col, Container, Row, Image } from 'react-bootstrap';
+import { Col, Container, Row } from 'react-bootstrap';
 import NoteCard from '@/components/NoteCard';
 
  export const notes = [
