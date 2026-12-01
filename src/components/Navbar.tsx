@@ -48,6 +48,10 @@ const NavBar: React.FC = () => {
             {session ? (
               <NavDropdown id="login-dropdown" title={currentUser}>
                 <NavDropdown.Item
+                  href="/account">
+                  Account
+                </NavDropdown.Item>
+                <NavDropdown.Item
                   id="login-dropdown-sign-out"
                   href="/api/auth/signout"
                 >
