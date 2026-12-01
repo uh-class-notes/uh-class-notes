@@ -5,6 +5,28 @@ import { redirect } from 'next/navigation';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
 
+const allowedUploadTypes: Record<string, string> = {
+  '.avif': 'image/avif',
+  '.bmp': 'image/bmp',
+  '.csv': 'text/csv',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.gif': 'image/gif',
+  '.jpeg': 'image/jpeg',
+  '.jpg': 'image/jpeg',
+  '.odt': 'application/vnd.oasis.opendocument.text',
+  '.ods': 'application/vnd.oasis.opendocument.spreadsheet',
+  '.odp': 'application/vnd.oasis.opendocument.presentation',
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.txt': 'text/plain',
+  '.webp': 'image/webp',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
 function readRequiredText(formData: FormData, field: string, label: string) {
   const value = formData.get(field);
   if (typeof value !== 'string' || !value.trim()) {
@@ -28,21 +50,26 @@ export async function createNote(formData: FormData) {
   const instructor = readOptionalText(formData, 'instructor');
   const textContent = readOptionalText(formData, 'textContent');
   const imageUrl = readOptionalText(formData, 'imageUrl');
-  const image = formData.get('image');
+  const file = formData.get('file');
 
-  let imageData: Uint8Array<ArrayBuffer> | null = null;
-  if (image instanceof File && image.size > 0) {
-    if (!image.type.startsWith('image/')) {
-      throw new Error('The uploaded file must be an image.');
+  let fileData: Uint8Array<ArrayBuffer> | null = null;
+  let fileName: string | null = null;
+  let fileMimeType: string | null = null;
+  if (file instanceof File && file.size > 0) {
+    const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+    fileMimeType = allowedUploadTypes[extension] ?? null;
+    if (!fileMimeType) {
+      throw new Error('Upload an image, PDF, or common document file.');
     }
-    if (image.size > 5 * 1024 * 1024) {
-      throw new Error('The image must be 5 MB or smaller.');
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error('The uploaded file must be 5 MB or smaller.');
     }
-    imageData = Buffer.from(await image.arrayBuffer());
+    fileName = file.name.split(/[\\/]/).pop() || 'attachment';
+    fileData = Buffer.from(await file.arrayBuffer());
   }
 
-  if (!textContent && !imageUrl && !imageData) {
-    throw new Error('Enter note text or provide an image.');
+  if (!textContent && !imageUrl && !fileData) {
+    throw new Error('Enter note text or provide a file.');
   }
 
   const dbUser = await prisma.user.findUnique({
@@ -64,7 +91,9 @@ export async function createNote(formData: FormData) {
       instructor,
       textContent,
       imageUrl,
-      imageData,
+      fileData,
+      fileName,
+      fileMimeType,
     },
   });
 
