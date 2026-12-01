@@ -24,6 +24,7 @@ model User {
   role         Role         @default(USER)
   savedClasses SavedClass[]
   notes        NoteData[]
+  noteVotes    NoteVote[]
 }
 
 model Offering {
@@ -87,7 +88,19 @@ model NoteData {
   imageUrl    String?
   textContent String?
   user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes       NoteVote[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])
+}
+
+model NoteVote {
+  id     Int      @id @default(autoincrement())
+  userId Int
+  noteId Int
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note   NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId])
 }
