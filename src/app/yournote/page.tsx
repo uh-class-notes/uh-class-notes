@@ -32,10 +32,8 @@ const YourNotesPage = async () => {
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h1>Your Notes</h1>
 
-        <Link href="/create">
-          <Button variant="primary">
-            Create Note
-          </Button>
+        <Link href="/create" className="btn btn-primary">
+          Create Note
         </Link>
       </div>
 
