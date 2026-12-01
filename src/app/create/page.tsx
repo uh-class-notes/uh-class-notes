@@ -31,8 +31,14 @@ const Create = async () => {
   }));
 
   return (
-    <Container className="container py-5">
-      <h1 className="text-center">Create Note</h1>
+    <Container 
+      className="py-5"
+    >
+      <h1 className="text-center"
+        style={{background: 'radial-gradient(ellipse at center, rgb(224, 224, 224) 0%, rgb(224, 224, 224) 50%, rgba(224, 224, 224, 0) 70%)'}}
+      >
+        Create Note
+      </h1>
       <CreateNoteForm classOptions={classOptions} />
     </Container>
   );

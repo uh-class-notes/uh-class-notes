@@ -9,7 +9,6 @@ const Home = async () => {
   return (
     <main className="py-4">
       <Container
-        fluid
         className="mb-5" 
         style={{background: 'radial-gradient(ellipse at center, rgb(224, 224, 224) 0%, rgb(224, 224, 224) 50%, rgba(224, 224, 224, 0) 70%)'}}
       >
