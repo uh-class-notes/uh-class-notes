@@ -1,9 +1,14 @@
 export function getNoteImage(
-  imageData: Uint8Array | null,
+  fileData: Uint8Array | null,
+  fileMimeType: string | null,
   imageUrl: string | null,
 ): string | null {
-  if (imageData && imageData.length > 0) {
-    const buffer = Buffer.from(imageData);
+  if (fileData && fileData.length > 0) {
+    if (fileMimeType && !fileMimeType.startsWith('image/')) {
+      return imageUrl || null;
+    }
+
+    const buffer = Buffer.from(fileData);
 
     let mimeType = 'image/jpeg';
 
@@ -25,7 +30,7 @@ export function getNoteImage(
       mimeType = 'image/webp';
     }
 
-    return `data:${mimeType};base64,${buffer.toString('base64')}`;
+    return `data:${fileMimeType || mimeType};base64,${buffer.toString('base64')}`;
   }
 
   return imageUrl || null;

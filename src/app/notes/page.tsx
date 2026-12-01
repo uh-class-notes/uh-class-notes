@@ -100,7 +100,8 @@ const NotesPage = async () => {
                       course={`${note.subjcode} ${note.crsenumb}`}
                       semester={note.semester}
                       image={getNoteImage(
-                        note.imageData,
+                        note.fileData,
+                        note.fileMimeType,
                         note.imageUrl,
                       )}
                       showActions={false}
