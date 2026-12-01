@@ -277,11 +277,6 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
             <input type="hidden" name="instructor" value={instructor} />
           </Form.Group>
 
-          <Form.Group className="mb-3" controlId="noteText">
-            <Form.Label>Note Text</Form.Label>
-            <Form.Control name="textContent" as="textarea" rows={8} />
-          </Form.Group>
-
           <Form.Group className="mb-3" controlId="noteFile">
             <Form.Label>Upload File</Form.Label>
             <Form.Control
@@ -289,6 +284,11 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
               type="file"
               accept=".avif,.bmp,.gif,.jpeg,.jpg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv"
             />
+          </Form.Group>
+
+          <Form.Group className="mb-3" controlId="noteText">
+            <Form.Label>Note Text</Form.Label>
+            <Form.Control name="textContent" as="textarea" rows={8} />
           </Form.Group>
 
           <div className="d-flex gap-2 justify-content-end">
