@@ -72,3 +72,34 @@ export async function createNote(formData: FormData) {
   revalidatePath('/notes');
   redirect('/yournote');
 }
+
+export async function deleteNote(noteId: number) {
+  const user = await loggedInProtectedPage();
+
+  const dbUser = await prisma.user.findUnique({
+    where: {
+      email: user.email,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!dbUser) {
+    redirect('/auth/signin');
+  }
+
+  const result = await prisma.noteData.deleteMany({
+    where: {
+      id: noteId,
+      userId: dbUser.id,
+    },
+  });
+
+  if (result.count === 0) {
+    throw new Error('Note not found or permission denied.');
+  }
+
+  revalidatePath('/yournote');
+  revalidatePath('/notes');
+}

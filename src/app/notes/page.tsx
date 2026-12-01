@@ -1,5 +1,6 @@
 import { Col, Container, Row } from 'react-bootstrap';
 import NoteCard from '@/components/NoteCard';
+import { getNoteImage } from '@/lib/noteImage';
 
  export const notes = [
   {
@@ -85,6 +86,7 @@ const NotesPage = () => (
                   author={note.author}
                   course={note.course}
                   semester={note.semester}
+                  image={getNoteImage(note.imageData, note.imageUrl)}
                   showActions={false}
                 />
               </Col>
