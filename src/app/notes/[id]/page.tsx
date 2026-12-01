@@ -1,36 +1,72 @@
-import { Card, Row, Col, Container } from 'react-bootstrap'
-import { Bookmark, Download, ArrowLeftShort } from 'react-bootstrap-icons';
-import Link from 'next/link'
+import { Card } from 'react-bootstrap';
+import { ArrowLeftShort } from 'react-bootstrap-icons';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { notes } from '../page'
+import { getNoteImage } from '@/lib/noteImage';
+import { prisma } from '@/lib/prisma';
 
 const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
-  const note = notes.find((n) => n.id === Number(id));
+  const noteId = Number(id);
+  if (!Number.isSafeInteger(noteId) || noteId < 1) notFound();
+
+  const note = await prisma.noteData.findUnique({
+    where: { id: noteId },
+    include: {
+      user: {
+        select: {
+          email: true,
+        },
+      },
+    },
+  });
   if (!note) notFound();
+  const image = getNoteImage(
+    note.fileData,
+    note.fileMimeType,
+    note.imageUrl,
+  );
 
   return (
     <main className="container py-4">
-      <Link href="/notes" className="text-decoration-none"><ArrowLeftShort/> Back</Link>
-      <Card>
-        <Container fluid className="py-3">
-        <Row>
-          <Col className="justify-content-start">
-            <h3>{note.title}</h3>
-          </Col>
-          <Col className="d-flex justify-content-end">
-            <Download size={25} className="m-2"/>
-            <Bookmark size={25} className="m-2"/>
-          </Col>
-        </Row>
-        <Row className="mt-2">
-          <p>{note.course}</p>
-          <p>{note.semester}</p>
-          <p>{note.author}</p>
-        </Row>
-          <hr></hr>
-          <p>{note.description}</p>
-        </Container>
+      <Link href="/notes" className="text-decoration-none">
+        <ArrowLeftShort /> Back to notes
+      </Link>
+      <Card className="mt-3">
+        <div className="card-body">
+          <h1>{note.title}</h1>
+          <p className="mb-1">
+            {note.subjcode} {note.crsenumb}
+            {note.section ? `, Section ${note.section}` : ''}
+          </p>
+          <p className="mb-1">{note.semester}</p>
+          {note.instructor && <p className="mb-1">Instructor: {note.instructor}</p>}
+          <p>Posted by {note.user.email}</p>
+
+          <hr />
+
+          {note.textContent && (
+            <div className="mb-4" style={{ whiteSpace: 'pre-wrap' }}>
+              {note.textContent}
+            </div>
+          )}
+
+          {image && (
+            <img
+              src={image}
+              alt={`${note.title} image`}
+              className="img-fluid mb-4"
+            />
+          )}
+
+          {note.fileName && (
+            <div>
+              <a href={`/api/notes/${note.id}/file`} download={note.fileName}>
+                Download {note.fileName}
+              </a>
+            </div>
+          )}
+        </div>
       </Card>
     </main>
   );
