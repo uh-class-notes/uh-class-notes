@@ -81,7 +81,9 @@ model NoteData {
   crsenumb    String
   section     String?
   instructor  String?
-  imageData   Bytes?  @db.ByteA
+  fileData    Bytes?  @db.ByteA
+  fileName    String?
+  fileMimeType String?
   imageUrl    String?
   textContent String?
   user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)

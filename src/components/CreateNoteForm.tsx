@@ -282,9 +282,13 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
             <Form.Control name="textContent" as="textarea" rows={8} />
           </Form.Group>
 
-          <Form.Group className="mb-3" controlId="noteImage">
-            <Form.Label>Upload Image</Form.Label>
-            <Form.Control name="image" type="file" accept="image/*" />
+          <Form.Group className="mb-3" controlId="noteFile">
+            <Form.Label>Upload File</Form.Label>
+            <Form.Control
+              name="file"
+              type="file"
+              accept=".avif,.bmp,.gif,.jpeg,.jpg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv"
+            />
           </Form.Group>
 
           <div className="d-flex gap-2 justify-content-end">
