@@ -27,15 +27,27 @@ const YourNotesPage = async () => {
   });
 
   return (
-    <Container className="py-5">
+    <Container fluid className="py-5">
 
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h1>Your Notes</h1>
-
-        <Link href="/create" className="btn btn-primary">
-          Create Note
+      <Row className="pt-4" id="blockbackground">
+        <Col className="mx-3">
+          <h1>YOUR NOTES</h1>
+          <p>View all the notes you have created here</p>
+        </Col>
+      </Row>
+      <Row className="p-3 mb-5" style={{backgroundColor: 'rgb(224, 224, 224)'}}>
+        <p className="form-label">Search for a class</p>
+          <input
+            type="text"
+            placeholder="Class name..."
+            className="form-control mb-4"
+          />
+        <Link href="/create">
+          <Button variant="primary">
+            Create Note
+          </Button>
         </Link>
-      </div>
+      </Row>
 
       {notes.length === 0 ? (
         <div className="text-center py-5">
