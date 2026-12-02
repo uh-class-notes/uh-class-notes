@@ -102,7 +102,7 @@ const EditNoteForm = ({ note }: EditNoteFormProps) => (
 	<Form.Control
 		type="file"
 		name="image"
-		accept="image/*"
+		accept="image/*, .pdf"
 	/>
 	<Form.Text className="text-muted">
 		Leave empty to keep the existing image.
