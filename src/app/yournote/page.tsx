@@ -53,10 +53,7 @@ const YourNotesPage = async () => {
                 author={dbUser.email}
                 course={`${note.subjcode} ${note.crsenumb}`}
                 semester={note.semester}
-                image={getNoteImage(
-                  note.imageData,
-                  note.imageUrl,
-                )}
+                image={getNoteImage(note)}
                 showActions={true}
               />
             </Col>

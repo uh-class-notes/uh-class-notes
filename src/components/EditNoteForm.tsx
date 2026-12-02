@@ -1,62 +1,127 @@
 'use client';
 
-import { Button, Card, Col, Form, Row, Container } from 'react-bootstrap';
-import { PlusSquareFill } from 'react-bootstrap-icons';
+import { Button, Form, Row, Col } from 'react-bootstrap';
+import Link from 'next/link';
+import { updateNote } from '@/lib/noteActions';
 
-const EditNoteForm = () => (
-  <Card>
-  	<Card.Body>
-			<Container>
-			<Row>
-      	<Form.Group className="mb-3" controlId="noteTitle">
-        	<Form.Label>Title</Form.Label>
-        	<Form.Control type="text" placeholder="Enter title" />
-      	</Form.Group>
-			</Row>
-			<Row>
-				<Col>
-					<Form.Group className="mb-3" controlId="noteClass">
-        		<p>Class</p>
-        		<Form.Control type="text" placeholder="Enter class" />
-      		</Form.Group>
-				</Col>
-				<Col>
-					<p>Semester</p>
-					<Form.Select className="mb-3" aria-label="Semester">
-						<option>Select semester</option>
-						<option value="1">Fall 2026</option>
-						<option value="2">Spring 2026</option>
-						<option value="3">Fall 2025</option>
-					</Form.Select>
-				</Col>
-			</Row>
-			<Row>
-				<Form.Group className="mb-3" controlId="noteProfessor">
-        	<Form.Label>Professor</Form.Label>
-        	<Form.Control type="text" placeholder="Professor's last name" />
-      	</Form.Group>
-			</Row>
-			<Row>
-				<p>Insert Image</p>
-				<Button variant="outline-secondary" type="submit" className="p-5">
-					<PlusSquareFill size={40}/> 
-				</Button>
-			</Row>
-			<Form.Group className="form-group">
-        <Row className="pt-3 mt-2">
-					<Col className="d-flex justify-content-end">
-          	<Button type="submit" variant="outline-secondary" className="me-3">
-            	Cancel
-          	</Button>
-          	<Button type="submit" variant="outline-secondary">
-           		Submit
-          	</Button>
-					</Col>
-				</Row>
-			</Form.Group>
-			</Container>
-		</Card.Body>
-	</Card>    
+type EditNoteFormProps = {
+  note: {
+    id: number;
+    title: string;
+    semester: string;
+    subjcode: string;
+    crsenumb: string | number;
+    section: string | number | null;
+    instructor: string | null;
+    textContent: string | null;
+  };
+};
+
+const EditNoteForm = ({ note }: EditNoteFormProps) => (
+  <Form action={updateNote}>
+
+    <input type="hidden" name="id" value={note.id} />
+
+    <Form.Group className="mb-3">
+      <Form.Label>Title</Form.Label>
+      <Form.Control
+        name="title"
+        defaultValue={note.title}
+        maxLength={120}
+        required
+      />
+    </Form.Group>
+
+    <Row>
+      <Col>
+        <Form.Group className="mb-3">
+          <Form.Label>Subject</Form.Label>
+          <Form.Control
+            name="subjcode"
+            defaultValue={note.subjcode}
+            required
+          />
+        </Form.Group>
+      </Col>
+
+      <Col>
+        <Form.Group className="mb-3">
+          <Form.Label>Course Number</Form.Label>
+          <Form.Control
+            name="crsenumb"
+            defaultValue={note.crsenumb}
+            required
+          />
+        </Form.Group>
+      </Col>
+    </Row>
+
+    <Row>
+      <Col>
+        <Form.Group className="mb-3">
+          <Form.Label>Semester</Form.Label>
+          <Form.Control
+            name="semester"
+            defaultValue={note.semester}
+            required
+          />
+        </Form.Group>
+      </Col>
+
+      <Col>
+        <Form.Group className="mb-3">
+          <Form.Label>Section</Form.Label>
+          <Form.Control
+            name="section"
+            defaultValue={note.section ?? ''}
+          />
+        </Form.Group>
+      </Col>
+    </Row>
+
+    <Form.Group className="mb-3">
+      <Form.Label>Instructor</Form.Label>
+      <Form.Control
+        name="instructor"
+        defaultValue={note.instructor ?? ''}
+      />
+    </Form.Group>
+
+    <Form.Group className="mb-3">
+      <Form.Label>Note Content</Form.Label>
+      <Form.Control
+        as="textarea"
+        name="textContent"
+        rows={8}
+        defaultValue={note.textContent ?? ''}
+      />
+    </Form.Group>
+
+	<Form.Group className="mb-3">
+	<Form.Label>Change Image</Form.Label>
+	<Form.Control
+		type="file"
+		name="image"
+		accept="image/*"
+	/>
+	<Form.Text className="text-muted">
+		Leave empty to keep the existing image.
+		Maximum file size: 5 MB.
+	</Form.Text>
+	</Form.Group>
+
+    <Button type="submit" variant="primary">
+      Save Changes
+    </Button>
+
+    <Link
+      href="/yournote"
+      className="btn btn-secondary ms-2"
+    >
+      Cancel
+    </Link>
+
+  </Form>
 );
 
 export default EditNoteForm;
