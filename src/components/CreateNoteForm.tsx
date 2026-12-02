@@ -44,29 +44,27 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
   const [section, setSection] = useState('');
 
   const [thumbnail, setThumbnail] = useState('');
-  const [imageError, setImageError] = useState('');
+  const [fileError, setFileError] = useState('');
 
-  const handleImageChange = (
+  const handleFileChange = (
     event: ChangeEvent<HTMLInputElement>,
   ) => {
     const file = event.target.files?.[0];
 
     setThumbnail('');
-    setImageError('');
+    setFileError('');
 
     if (!file) {
       return;
     }
 
-    if (!file.type.startsWith('image/')) {
-      setImageError('Please select an image file.');
+    if (file.size > 5 * 1024 * 1024) {
+      setFileError('The file must be 5 MB or smaller.');
       event.target.value = '';
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setImageError('The image must be 5 MB or smaller.');
-      event.target.value = '';
+    if (!file.type.startsWith('image/')) {
       return;
     }
 
@@ -77,7 +75,7 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
     };
 
     reader.onerror = () => {
-      setImageError('Unable to preview the image.');
+      setFileError('Unable to preview the image.');
     };
 
     reader.readAsDataURL(file);
@@ -394,43 +392,24 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
 
           <Form.Group
             className="mb-3"
-            controlId="noteText"
+            controlId="noteFile"
           >
-            <Form.Label>Note Text</Form.Label>
+            <Form.Label>Upload File</Form.Label>
             <Form.Control
-              name="textContent"
-              as="textarea"
-              rows={8}
-            />
-          </Form.Group>
-
-          <Form.Group
-            className="mb-3"
-            controlId="noteImage"
-          >
-            <Form.Label>Upload Image</Form.Label>
-
-            <Form.Control
-              name="image"
+              name="file"
               type="file"
-              accept="image/*"
-              onChange={handleImageChange}
+              accept=".avif,.bmp,.gif,.jpeg,.jpg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv"
+              onChange={handleFileChange}
             />
-
             <Form.Text className="text-muted">
-              Maximum image size: 5 MB
+              Maximum file size: 5 MB. Image files will show a preview.
             </Form.Text>
-
-            {imageError && (
-              <div className="text-danger mt-2">
-                {imageError}
-              </div>
+            {fileError && (
+              <div className="text-danger mt-2">{fileError}</div>
             )}
-
             {thumbnail && (
               <div className="mt-3">
-                <Form.Label>Thumbnail Preview</Form.Label>
-
+                <Form.Label>Image Preview</Form.Label>
                 <div
                   className="border border-dark rounded overflow-hidden"
                   style={{
@@ -441,7 +420,7 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
                 >
                   <Card.Img
                     src={thumbnail}
-                    alt="Note thumbnail preview"
+                    alt="Note image preview"
                     style={{
                       width: '100%',
                       height: '100%',
@@ -450,13 +429,20 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
                     }}
                   />
                 </div>
-
-                <Form.Text className="text-muted">
-                  This is how your image will appear
-                  on the note card.
-                </Form.Text>
               </div>
             )}
+          </Form.Group>
+
+          <Form.Group
+            className="mb-3"
+            controlId="noteText"
+          >
+            <Form.Label>Note Text</Form.Label>
+            <Form.Control
+              name="textContent"
+              as="textarea"
+              rows={8}
+            />
           </Form.Group>
 
           <div className="d-flex gap-2 justify-content-end">

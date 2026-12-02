@@ -5,21 +5,95 @@ import { redirect } from 'next/navigation';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
 
-function readRequiredText(formData: FormData, field: string, label: string) {
+const allowedUploadTypes: Record<string, string> = {
+  '.avif': 'image/avif',
+  '.bmp': 'image/bmp',
+  '.csv': 'text/csv',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.gif': 'image/gif',
+  '.jpeg': 'image/jpeg',
+  '.jpg': 'image/jpeg',
+  '.odt': 'application/vnd.oasis.opendocument.text',
+  '.ods': 'application/vnd.oasis.opendocument.spreadsheet',
+  '.odp': 'application/vnd.oasis.opendocument.presentation',
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.txt': 'text/plain',
+  '.webp': 'image/webp',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+function readRequiredText(
+  formData: FormData,
+  field: string,
+  label: string,
+) {
   const value = formData.get(field);
+
   if (typeof value !== 'string' || !value.trim()) {
     throw new Error(`${label} is required.`);
   }
+
   return value.trim();
 }
 
-function readOptionalText(formData: FormData, field: string) {
+function readOptionalText(
+  formData: FormData,
+  field: string,
+) {
   const value = formData.get(field);
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
+
+  return typeof value === 'string' && value.trim()
+    ? value.trim()
+    : null;
 }
 
+// Shared file-upload helper.
+async function readUploadedFile(formData: FormData) {
+  const file = formData.get('file');
+
+  if (!(file instanceof File) || file.size === 0) {
+    return null;
+  }
+
+  const extension = file.name
+    .slice(file.name.lastIndexOf('.'))
+    .toLowerCase();
+
+  const fileMimeType = allowedUploadTypes[extension];
+
+  if (!fileMimeType) {
+    throw new Error(
+      'Upload an image, PDF, or common document file.',
+    );
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error(
+      'The uploaded file must be 5 MB or smaller.',
+    );
+  }
+
+  const fileName =
+    file.name.split(/[\\/]/).pop() || 'attachment';
+
+  const fileData = Buffer.from(await file.arrayBuffer());
+
+  return {
+    fileData,
+    fileName,
+    fileMimeType,
+  };
+}
+
+// Create a new note.
 export async function createNote(formData: FormData) {
   const user = await loggedInProtectedPage();
+
   const title = readRequiredText(formData, 'title', 'Title');
   const semester = readRequiredText(formData, 'semester', 'Semester');
   const subjcode = readRequiredText(formData, 'subjcode', 'Subject code');
@@ -28,34 +102,22 @@ export async function createNote(formData: FormData) {
   const instructor = readOptionalText(formData, 'instructor');
   const textContent = readOptionalText(formData, 'textContent');
   const imageUrl = readOptionalText(formData, 'imageUrl');
-  const image = formData.get('image');
 
-  let fileData: Uint8Array<ArrayBuffer> | null = null;
-  let fileName: string | null = null;
-  let fileMimeType: string | null = null;
+  const attachment = await readUploadedFile(formData);
 
-  if (image instanceof File && image.size > 0) {
-    if (!image.type.startsWith('image/')) {
-      throw new Error('The uploaded file must be an image.');
-    }
-
-    if (image.size > 5 * 1024 * 1024) {
-      throw new Error('The image must be 5 MB or smaller.');
-    }
-
-    fileData = Buffer.from(await image.arrayBuffer());
-    fileName = image.name;
-    fileMimeType = image.type;
-  }
-
-  if (!textContent && !imageUrl && !fileData) {
-    throw new Error('Enter note text or provide an image.');
+  if (!textContent && !imageUrl && !attachment) {
+    throw new Error('Enter note text or provide a file.');
   }
 
   const dbUser = await prisma.user.findUnique({
-    where: { email: user.email },
-    select: { id: true },
+    where: {
+      email: user.email,
+    },
+    select: {
+      id: true,
+    },
   });
+
   if (!dbUser) {
     redirect('/auth/signin');
   }
@@ -71,17 +133,19 @@ export async function createNote(formData: FormData) {
       instructor,
       textContent,
       imageUrl,
-      fileData,
-      fileName,
-      fileMimeType,
+      fileData: attachment?.fileData ?? null,
+      fileName: attachment?.fileName ?? null,
+      fileMimeType: attachment?.fileMimeType ?? null,
     },
   });
 
   revalidatePath('/yournote');
   revalidatePath('/notes');
+
   redirect('/yournote');
 }
 
+// Delete an existing note.
 export async function deleteNote(noteId: number) {
   const user = await loggedInProtectedPage();
 
@@ -111,8 +175,10 @@ export async function deleteNote(noteId: number) {
 
   revalidatePath('/yournote');
   revalidatePath('/notes');
+  revalidatePath(`/notes/${noteId}`);
 }
 
+// Update an existing note.
 export async function updateNote(formData: FormData) {
   const user = await loggedInProtectedPage();
 
@@ -129,8 +195,6 @@ export async function updateNote(formData: FormData) {
   const section = readOptionalText(formData, 'section');
   const instructor = readOptionalText(formData, 'instructor');
   const textContent = readOptionalText(formData, 'textContent');
-
-  const image = formData.get('image');
 
   const dbUser = await prisma.user.findUnique({
     where: {
@@ -156,30 +220,18 @@ export async function updateNote(formData: FormData) {
     throw new Error('Note not found or permission denied.');
   }
 
-  // Keep the existing attachment by default.
-  let fileData = existingNote.fileData;
-  let fileName = existingNote.fileName;
-  let fileMimeType = existingNote.fileMimeType;
-  let imageUrl = existingNote.imageUrl;
+  // Read a replacement attachment, if provided.
+  const attachment = await readUploadedFile(formData);
 
-  // Replace the existing image if a new one is uploaded.
-  if (image instanceof File && image.size > 0) {
-    if (!image.type.startsWith('image/')) {
-      throw new Error('The uploaded file must be an image.');
-    }
+  // Preserve the original attachment if no new file is selected.
+  const fileData =
+    attachment?.fileData ?? existingNote.fileData;
 
-    if (image.size > 5 * 1024 * 1024) {
-      throw new Error('The image must be 5 MB or smaller.');
-    }
-
-    fileData = Buffer.from(await image.arrayBuffer());
-    fileName = image.name;
-    fileMimeType = image.type;
-    imageUrl = null;
-  }
+  const imageUrl =
+    attachment ? null : existingNote.imageUrl;
 
   if (!textContent && !imageUrl && !fileData) {
-    throw new Error('Enter note text or provide an image.');
+    throw new Error('Enter note text or provide a file.');
   }
 
   const result = await prisma.noteData.updateMany({
@@ -195,10 +247,16 @@ export async function updateNote(formData: FormData) {
       section,
       instructor,
       textContent,
-      fileData,
-      fileName,
-      fileMimeType,
-      imageUrl,
+
+      // Only update attachment fields if a new file is uploaded.
+      ...(attachment
+        ? {
+          fileData: attachment.fileData,
+          fileName: attachment.fileName,
+          fileMimeType: attachment.fileMimeType,
+          imageUrl: null,
+        }
+        : {}),
     },
   });
 
@@ -209,6 +267,7 @@ export async function updateNote(formData: FormData) {
   revalidatePath('/yournote');
   revalidatePath('/notes');
   revalidatePath(`/notes/${noteId}`);
+  revalidatePath(`/notes/${noteId}/edit`);
 
   redirect('/yournote');
 }

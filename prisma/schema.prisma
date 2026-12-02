@@ -69,10 +69,10 @@ model NoteData {
   semester     String
   subjcode     String
   crsenumb     String
+  section      String?
   instructor   String?
   imageUrl     String?
   textContent  String?
-  section      String?
   fileData     Bytes?
   fileName     String?
   fileMimeType String?

@@ -30,9 +30,7 @@ const NoteDetailPage = async ({
     },
   });
 
-  if (!note) {
-    notFound();
-  }
+  if (!note) notFound();
 
   const image = getNoteImage(note);
 
