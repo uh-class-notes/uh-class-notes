@@ -46,7 +46,7 @@ export async function createNote(formData: FormData) {
   const semester = readRequiredText(formData, 'semester', 'Semester');
   const subjcode = readRequiredText(formData, 'subjcode', 'Subject code');
   const crsenumb = readRequiredText(formData, 'crsenumb', 'Course number');
-  const section = readOptionalText(formData, 'section');
+  const section = readRequiredText(formData, 'section', 'Section');
   const instructor = readOptionalText(formData, 'instructor');
   const textContent = readOptionalText(formData, 'textContent');
   const imageUrl = readOptionalText(formData, 'imageUrl');

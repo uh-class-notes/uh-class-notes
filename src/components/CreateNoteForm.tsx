@@ -257,8 +257,9 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
                   value={section}
                   onChange={(event) => setSection(event.target.value)}
                   disabled={!crsenumb}
+                  required
                 >
-                  <option value="">Optional</option>
+                  <option value="">Select section</option>
                   {uniqueSorted(
                     matchingSections.map((item) => item.seqnumb),
                   ).map((value) => (
