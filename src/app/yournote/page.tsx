@@ -65,12 +65,7 @@ const YourNotesPage = async () => {
                 author={dbUser.email}
                 course={`${note.subjcode} ${note.crsenumb}`}
                 semester={note.semester}
-                visibility={note.visibility}
-                image={getNoteImage(
-                  note.fileData,
-                  note.fileMimeType,
-                  note.imageUrl,
-                )}
+                image={getNoteImage(note)}
                 showActions={true}
               />
             </Col>

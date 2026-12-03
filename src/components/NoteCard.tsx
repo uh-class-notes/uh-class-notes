@@ -116,7 +116,7 @@ const NoteCard = ({
               className="d-flex flex-column text-end position-relative"
               style={{ zIndex: 2 }}
             >
-              <Link href="editnote">
+              <Link href={`/notes/${id}/edit`}>
                 <PencilSquare />
               </Link>
 
