@@ -1,3 +1,9 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -6,14 +12,24 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
+enum NoteVisibility {
+  PUBLIC
+  PRIVATE
+}
+
 model User {
   id           Int          @id @default(autoincrement())
   email        String       @unique
   password     String
   role         Role         @default(USER)
-  notes        NoteData[]
-  NoteVote     NoteVote[]
   savedClasses SavedClass[]
+  notes        NoteData[]
+  noteVotes    NoteVote[]
 }
 
 model Offering {
@@ -24,8 +40,8 @@ model Offering {
   crn      String
   seqnumb  String
   lastName String?
-  course   Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
   term     Term         @relation(fields: [termId], references: [id], onDelete: Cascade)
+  course   Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
   savedBy  SavedClass[]
 
   @@unique([termId, campcode, crn])
@@ -56,14 +72,14 @@ model SavedClass {
   id         Int      @id @default(autoincrement())
   userId     Int
   offeringId Int
-  offering   Offering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offering   Offering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
 
   @@unique([userId, offeringId])
 }
 
 model NoteData {
-  id           Int        @id @default(autoincrement())
+  id           Int            @id @default(autoincrement())
   title        String
   userId       Int
   semester     String
@@ -71,30 +87,26 @@ model NoteData {
   crsenumb     String
   section      String?
   instructor   String?
-  imageUrl     String?
-  textContent  String?
-  fileData     Bytes?
+  visibility   NoteVisibility @default(PUBLIC)
+  fileData     Bytes?         @db.ByteA
   fileName     String?
   fileMimeType String?
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  NoteVote     NoteVote[]
+  imageUrl     String?
+  textContent  String?
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes        NoteVote[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])
 }
 
 model NoteVote {
-  id       Int      @id @default(autoincrement())
-  userId   Int
-  noteId   Int
-  NoteData NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
-  User     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     Int      @id @default(autoincrement())
+  userId Int
+  noteId Int
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note   NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
 
   @@unique([userId, noteId])
   @@index([noteId])
-}
-
-enum Role {
-  USER
-  ADMIN
 }
