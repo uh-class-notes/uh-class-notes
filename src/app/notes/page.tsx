@@ -1,27 +1,76 @@
 import { Col, Container, Row } from 'react-bootstrap';
 import NoteCard from '@/components/NoteCard';
+import NoteSearch from '@/components/NoteSearch';
+import Filter from '@/components/Filter';
 import { getNoteImage } from '@/lib/noteImage';
 import { prisma } from '@/lib/prisma';
+import { NoteVisibility } from '@prisma/client';
 
-const NotesPage = async () => {
-  // Retrieve all notes from the database.
+type NotesPageProps = {
+  searchParams: Promise<{
+    course?: string;
+    semester?: string;
+    professor?: string;
+  }>;
+};
+
+const NotesPage = async ({ searchParams }: NotesPageProps) => {
+  const { course, semester, professor } = await searchParams;
+
+  // Course filter
+  const courseFilter = course
+    ? {
+        OR: [
+          {
+            subjcode: {
+              contains: course.split(/\s+/)[0],
+              mode: 'insensitive' as const,
+            },
+            crsenumb: {
+              contains:
+                course.split(/\s+/)[1] ?? course.split(/\s+/)[0],
+              mode: 'insensitive' as const,
+            },
+          },
+          { subjcode: { contains: course, mode: 'insensitive' as const } },
+          { crsenumb: { contains: course, mode: 'insensitive' as const } },
+        ],
+      }
+    : {};
+
+  // Semester filter (exact match)
+  const semesterFilter = semester ? { semester } : {};
+
+  // Professor filter (case-insensitive substring)
+  const professorFilter = professor
+    ? { instructor: { contains: professor, mode: 'insensitive' as const } }
+    : {};
+
   const notes = await prisma.noteData.findMany({
-    orderBy: {
-      id: 'desc',
+    where: {
+      visibility: NoteVisibility.PUBLIC,
+      ...courseFilter,
+      ...semesterFilter,
+      ...professorFilter,
     },
+    orderBy: { id: 'desc' },
   });
 
-  // Retrieve note authors.
+  // Distinct semesters for the dropdown, newest first.
+  const distinctSemesters = await prisma.noteData.findMany({
+    where: { visibility: NoteVisibility.PUBLIC },
+    distinct: ['semester'],
+    select: { semester: true },
+    orderBy: { semester: 'desc' },
+  });
+  const semesters = distinctSemesters.map((s) => s.semester);
+
   const users = await prisma.user.findMany({
-    select: {
-      id: true,
-      email: true,
-    },
+    select: { id: true, email: true },
   });
+  const authors = new Map(users.map((user) => [user.id, user.email]));
 
-  const authors = new Map(
-    users.map((user) => [user.id, user.email]),
-  );
+  const hasFilters = Boolean(course || semester || professor);
 
   return (
     <main className="py-4">
@@ -29,9 +78,7 @@ const NotesPage = async () => {
         <Row className="pt-4" id="blockbackground">
           <Col className="mx-3">
             <h1>NOTES</h1>
-            <p>
-              All notes that are public can be searched for here
-            </p>
+            <p>All notes that are public can be searched for here</p>
           </Col>
         </Row>
 
@@ -40,51 +87,20 @@ const NotesPage = async () => {
           style={{ backgroundColor: 'rgb(224, 224, 224)' }}
         >
           <p className="form-label">Search for a class</p>
-
-          <input
-            type="text"
-            placeholder="Class name..."
-            className="form-control mb-4"
-          />
+          <NoteSearch />
         </Row>
 
         <Row className="px-0 g-0">
-
-          {/* Left sidebar */}
           <Col xs={2}>
-            <h4 className="pt-2">Sort By:</h4>
-
-            <select className="form-control mb-4">
-              <option>Fall 2026</option>
-              <option>Spring 2026</option>
-              <option>Fall 2025</option>
-            </select>
-
-            <input
-              type="text"
-              placeholder="Search by professor..."
-              className="form-control mb-4"
-            />
-
-            <input
-              type="checkbox"
-              className="form-check-input mb-4"
-              id="bookmarked"
-            />
-
-            <label
-              className="form-check-label"
-              htmlFor="bookmarked"
-            >
-              Bookmarked
-            </label>
+            <Filter semesters={semesters} />
           </Col>
 
-          {/* Right side: note cards */}
           <Col xs={10} className="px-4">
             {notes.length === 0 ? (
               <p className="text-center">
-                No notes available.
+                {hasFilters
+                  ? 'No notes match your filters.'
+                  : 'No notes available.'}
               </p>
             ) : (
               <Row xs={1} md={2} lg={3} className="g-4">
@@ -94,9 +110,7 @@ const NotesPage = async () => {
                       id={note.id}
                       title={note.title}
                       description={note.textContent ?? ''}
-                      author={
-                        authors.get(note.userId) ?? 'Unknown'
-                      }
+                      author={authors.get(note.userId) ?? 'Unknown'}
                       course={`${note.subjcode} ${note.crsenumb}`}
                       semester={note.semester}
                       image={getNoteImage(note)}
@@ -107,7 +121,6 @@ const NotesPage = async () => {
               </Row>
             )}
           </Col>
-
         </Row>
       </Container>
     </main>
