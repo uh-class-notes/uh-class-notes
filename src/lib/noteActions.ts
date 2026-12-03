@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { NoteVisibility } from '@prisma/client';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
 
@@ -48,6 +49,17 @@ export async function createNote(formData: FormData) {
   const crsenumb = readRequiredText(formData, 'crsenumb', 'Course number');
   const section = readOptionalText(formData, 'section');
   const instructor = readOptionalText(formData, 'instructor');
+  const visibilityValue = readRequiredText(formData, 'visibility', 'Visibility');
+  if (
+    visibilityValue !== NoteVisibility.PUBLIC &&
+    visibilityValue !== NoteVisibility.PRIVATE
+  ) {
+    throw new Error('Visibility must be public or private.');
+  }
+  const visibility =
+    visibilityValue === NoteVisibility.PUBLIC
+      ? NoteVisibility.PUBLIC
+      : NoteVisibility.PRIVATE;
   const textContent = readOptionalText(formData, 'textContent');
   const imageUrl = readOptionalText(formData, 'imageUrl');
   const file = formData.get('file');
@@ -89,6 +101,7 @@ export async function createNote(formData: FormData) {
       crsenumb,
       section,
       instructor,
+      visibility,
       textContent,
       imageUrl,
       fileData,

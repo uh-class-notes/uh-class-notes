@@ -17,6 +17,11 @@ enum Role {
   ADMIN
 }
 
+enum NoteVisibility {
+  PUBLIC
+  PRIVATE
+}
+
 model User {
   id           Int          @id @default(autoincrement())
   email        String       @unique
@@ -74,21 +79,22 @@ model SavedClass {
 }
 
 model NoteData {
-  id          Int     @id @default(autoincrement())
-  title       String
-  userId      Int
-  semester    String
-  subjcode    String
-  crsenumb    String
-  section     String?
-  instructor  String?
-  fileData    Bytes?  @db.ByteA
-  fileName    String?
+  id           Int            @id @default(autoincrement())
+  title        String
+  userId       Int
+  semester     String
+  subjcode     String
+  crsenumb     String
+  section      String?
+  instructor   String?
+  visibility   NoteVisibility @default(PUBLIC)
+  fileData     Bytes?         @db.ByteA
+  fileName     String?
   fileMimeType String?
-  imageUrl    String?
-  textContent String?
-  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  votes       NoteVote[]
+  imageUrl     String?
+  textContent  String?
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes        NoteVote[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])
