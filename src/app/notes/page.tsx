@@ -4,6 +4,7 @@ import NoteSearch from '@/components/NoteSearch';
 import Filter from '@/components/Filter';
 import { getNoteImage } from '@/lib/noteImage';
 import { prisma } from '@/lib/prisma';
+import { NoteVisibility } from '@prisma/client';
 
 type NotesPageProps = {
   searchParams: Promise<{
@@ -47,6 +48,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
 
   const notes = await prisma.noteData.findMany({
     where: {
+      visibility: NoteVisibility.PUBLIC,
       ...courseFilter,
       ...semesterFilter,
       ...professorFilter,
@@ -56,6 +58,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
 
   // Distinct semesters for the dropdown, newest first.
   const distinctSemesters = await prisma.noteData.findMany({
+    where: { visibility: NoteVisibility.PUBLIC },
     distinct: ['semester'],
     select: { semester: true },
     orderBy: { semester: 'desc' },

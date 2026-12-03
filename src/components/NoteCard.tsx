@@ -13,6 +13,7 @@ type NoteCardProps = {
   author: string;
   course: string;
   semester: string;
+  visibility?: 'PUBLIC' | 'PRIVATE';
   image?: string | null;
   showActions?: boolean;
 };
@@ -24,6 +25,7 @@ const NoteCard = ({
   author,
   course,
   semester,
+  visibility,
   image,
   showActions = true,
 }: NoteCardProps) => {
@@ -101,6 +103,11 @@ const NoteCard = ({
             <div>{author}</div>
             <div>{course}</div>
             <div>{semester}</div>
+            {visibility && (
+              <div className="text-muted">
+                {visibility === 'PUBLIC' ? 'Public' : 'Private'}
+              </div>
+            )}
           </div>
 
           {/* Edit and delete buttons */}
