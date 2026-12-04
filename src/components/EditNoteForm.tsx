@@ -1,10 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { Button, Card, Col, Form, Row } from 'react-bootstrap';
+import { Button, Card, Form } from 'react-bootstrap';
+import ClassOfferingFields, {
+  type ClassOption,
+} from '@/components/ClassOfferingFields';
 import { updateNote } from '@/lib/noteActions';
 
 type EditNoteFormProps = {
+  classOptions: ClassOption[];
   note: {
     id: number;
     title: string;
@@ -19,7 +23,7 @@ type EditNoteFormProps = {
   };
 };
 
-const EditNoteForm = ({ note }: EditNoteFormProps) => (
+const EditNoteForm = ({ classOptions, note }: EditNoteFormProps) => (
   <Card>
     <Card.Body>
       <Form action={updateNote}>
@@ -36,58 +40,15 @@ const EditNoteForm = ({ note }: EditNoteFormProps) => (
           />
         </Form.Group>
 
-        <Row>
-          <Col md={6}>
-            <Form.Group className="mb-3" controlId="noteSubjcode">
-              <Form.Label>Subject Code</Form.Label>
-              <Form.Control
-                name="subjcode"
-                defaultValue={note.subjcode}
-                required
-              />
-            </Form.Group>
-          </Col>
-          <Col md={6}>
-            <Form.Group className="mb-3" controlId="noteCrsenumb">
-              <Form.Label>Course Number</Form.Label>
-              <Form.Control
-                name="crsenumb"
-                defaultValue={note.crsenumb}
-                required
-              />
-            </Form.Group>
-          </Col>
-        </Row>
-
-        <Row>
-          <Col md={6}>
-            <Form.Group className="mb-3" controlId="noteSemester">
-              <Form.Label>Semester</Form.Label>
-              <Form.Control
-                name="semester"
-                defaultValue={note.semester}
-                required
-              />
-            </Form.Group>
-          </Col>
-          <Col md={6}>
-            <Form.Group className="mb-3" controlId="noteSection">
-              <Form.Label>Section</Form.Label>
-              <Form.Control
-                name="section"
-                defaultValue={note.section ?? ''}
-              />
-            </Form.Group>
-          </Col>
-        </Row>
-
-        <Form.Group className="mb-3" controlId="noteInstructor">
-          <Form.Label>Instructor</Form.Label>
-          <Form.Control
-            name="instructor"
-            defaultValue={note.instructor ?? ''}
-          />
-        </Form.Group>
+        <ClassOfferingFields
+          classOptions={classOptions}
+          initial={{
+            semester: note.semester,
+            subjcode: note.subjcode,
+            crsenumb: note.crsenumb,
+            section: note.section,
+          }}
+        />
 
         <Form.Group className="mb-3" controlId="noteVisibility">
           <Form.Label>Visibility</Form.Label>

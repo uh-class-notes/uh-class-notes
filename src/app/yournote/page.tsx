@@ -4,6 +4,7 @@ import NoteCard from '@/components/NoteCard';
 import { prisma } from '@/lib/prisma';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { getNoteImage } from '@/lib/noteImage';
+import { formatCourseNumber } from '@/lib/class-format';
 
 const YourNotesPage = async () => {
   // Get the logged-in user.
@@ -65,7 +66,7 @@ const YourNotesPage = async () => {
                 title={note.title}
                 description={note.textContent ?? ''}
                 author={dbUser.email}
-                course={`${note.subjcode} ${note.crsenumb}`}
+                course={`${note.subjcode} ${formatCourseNumber(note.crsenumb)}`}
                 semester={note.semester}
                 visibility={note.visibility}
                 image={getNoteImage(

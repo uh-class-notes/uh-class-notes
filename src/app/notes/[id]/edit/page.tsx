@@ -52,11 +52,36 @@ const EditNotePage = async ({
     notFound();
   }
 
+  const offerings = await prisma.offering.findMany({
+    include: {
+      course: true,
+      term: true,
+    },
+    orderBy: [
+      { term: { year: 'asc' } },
+      { term: { semester: 'asc' } },
+      { course: { subjcode: 'asc' } },
+      { course: { crsenumb: 'asc' } },
+      { seqnumb: 'asc' },
+    ],
+  });
+  const classOptions = offerings.map((offering) => ({
+    subjcode: offering.course.subjcode,
+    crsenumb: offering.course.crsenumb,
+    seqnumb: offering.seqnumb,
+    lastName: offering.lastName,
+    subjectName: offering.course.subjectName,
+    courseName: offering.course.name,
+    termCode: offering.term.code,
+    year: offering.term.year,
+    semesterCode: offering.term.semester,
+  }));
+
   return (
     <main className="container py-5">
       <h1 className="text-center mb-4">Edit Note</h1>
       <Container>
-        <EditNoteForm note={note} />
+        <EditNoteForm classOptions={classOptions} note={note} />
       </Container>
     </main>
   );
