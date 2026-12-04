@@ -5,6 +5,7 @@ import Filter from '@/components/Filter';
 import { getNoteImage } from '@/lib/noteImage';
 import { prisma } from '@/lib/prisma';
 import { NoteVisibility } from '@prisma/client';
+import { formatCourseNumber } from '@/lib/class-format';
 
 type NotesPageProps = {
   searchParams: Promise<{
@@ -111,7 +112,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
                       title={note.title}
                       description={note.textContent ?? ''}
                       author={authors.get(note.userId) ?? 'Unknown'}
-                      course={`${note.subjcode} ${note.crsenumb}`}
+                      course={`${note.subjcode} ${formatCourseNumber(note.crsenumb)}`}
                       semester={note.semester}
                       image={getNoteImage(
                         note.fileData,

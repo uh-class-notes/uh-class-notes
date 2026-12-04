@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { getNoteImage } from '@/lib/noteImage';
+import { formatCourseNumber } from '@/lib/class-format';
 import { prisma } from '@/lib/prisma';
 
 const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) => {
@@ -46,7 +47,7 @@ const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) =
         <div className="card-body">
           <h1>{note.title}</h1>
           <p className="mb-1">
-            {note.subjcode} {note.crsenumb}
+            {note.subjcode} {formatCourseNumber(note.crsenumb)}
             {note.section ? `, Section ${note.section}` : ''}
           </p>
           <p className="mb-1">{note.semester}</p>
