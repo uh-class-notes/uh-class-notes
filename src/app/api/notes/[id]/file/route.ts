@@ -1,5 +1,4 @@
 import { prisma } from '@/lib/prisma';
-import { auth } from '@/lib/auth';
 
 export async function GET(
   _request: Request,
@@ -13,29 +12,10 @@ export async function GET(
 
   const note = await prisma.noteData.findUnique({
     where: { id: noteId },
-    select: {
-      fileData: true,
-      fileName: true,
-      fileMimeType: true,
-      visibility: true,
-      userId: true,
-    },
+    select: { fileData: true, fileName: true, fileMimeType: true },
   });
   if (!note?.fileData || !note.fileName || !note.fileMimeType) {
     return new Response('Not found', { status: 404 });
-  }
-  if (note.visibility === 'PRIVATE') {
-    const session = await auth();
-    if (!session?.user?.email) {
-      return new Response('Not found', { status: 404 });
-    }
-    const owner = await prisma.user.findUnique({
-      where: { email: session.user.email },
-      select: { id: true },
-    });
-    if (!owner || owner.id !== note.userId) {
-      return new Response('Not found', { status: 404 });
-    }
   }
 
   const fallbackName = note.fileName.replace(/[^\x20-\x7E"\\]/g, '_');

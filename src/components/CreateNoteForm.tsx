@@ -42,7 +42,6 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
   const [subjcode, setSubjcode] = useState('');
   const [crsenumb, setCrsenumb] = useState('');
   const [section, setSection] = useState('');
-  const [visibility, setVisibility] = useState('PUBLIC');
 
   const [thumbnail, setThumbnail] = useState('');
   const [fileError, setFileError] = useState('');
@@ -389,22 +388,6 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
               name="instructor"
               value={instructor}
             />
-          </Form.Group>
-
-          <Form.Group
-            className="mb-3"
-            controlId="noteVisibility"
-          >
-            <Form.Label>Visibility</Form.Label>
-            <Form.Select
-              name="visibility"
-              value={visibility}
-              onChange={(event) => setVisibility(event.target.value)}
-              required
-            >
-              <option value="PUBLIC">Public</option>
-              <option value="PRIVATE">Private</option>
-            </Form.Select>
           </Form.Group>
 
           <Form.Group
