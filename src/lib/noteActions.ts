@@ -235,7 +235,7 @@ export async function updateNote(formData: FormData) {
 
   // Read a replacement attachment, if provided.
   const attachment = await readUploadedFile(formData);
-
+//comment
   // Preserve the original attachment if no new file is selected.
   const fileData =
     attachment?.fileData ?? existingNote.fileData;
