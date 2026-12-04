@@ -1,9 +1,10 @@
-import { Col, Container, Row, Button } from 'react-bootstrap';
+import { Col, Container, Row } from 'react-bootstrap';
 import Link from 'next/link';
 import NoteCard from '@/components/NoteCard';
 import { prisma } from '@/lib/prisma';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { getNoteImage } from '@/lib/noteImage';
+import { formatCourseNumber } from '@/lib/class-format';
 
 const YourNotesPage = async () => {
   // Get the logged-in user.
@@ -35,18 +36,20 @@ const YourNotesPage = async () => {
           <p>View all the notes you have created here</p>
         </Col>
       </Row>
-      <Row className="p-3 mb-5" style={{backgroundColor: 'rgb(224, 224, 224)'}}>
-        <p className="form-label">Search for a class</p>
+      <Row className="p-3 mb-5" style={{ backgroundColor: 'rgb(224, 224, 224)' }}>
+        <Col md={8}>
+          <p className="form-label">Search for a class</p>
           <input
             type="text"
             placeholder="Class name..."
             className="form-control mb-4"
           />
-        <Link href="/create">
-          <Button variant="primary">
+        </Col>
+        <Col md="auto" className="d-flex align-items-end">
+          <Link href="/create" className="btn btn-primary">
             Create Note
-          </Button>
-        </Link>
+          </Link>
+        </Col>
       </Row>
 
       {notes.length === 0 ? (
@@ -63,8 +66,15 @@ const YourNotesPage = async () => {
                 title={note.title}
                 description={note.textContent ?? ''}
                 author={dbUser.email}
-                course={`${note.subjcode} ${note.crsenumb}`}
+                course={`${note.subjcode} ${formatCourseNumber(note.crsenumb)}`}
                 semester={note.semester}
+                section={note.section}
+                instructor={note.instructor}
+                noteDate={note.noteDate}
+                createdAt={note.createdAt}
+                updatedAt={note.updatedAt}
+                fileName={note.fileName}
+                visibility={note.visibility}
                 image={getNoteImage(
                   note.fileData,
                   note.fileMimeType,

@@ -1,0 +1,2 @@
+ALTER TABLE "NoteData"
+ADD COLUMN "noteDate" DATE;

@@ -1,10 +1,7 @@
-'use client';
-
-import { useState } from 'react';
-import { Card, Button } from 'react-bootstrap';
-import { PencilSquare, Trash3 } from 'react-bootstrap-icons';
+import Image from 'next/image';
+import { PencilSquare } from 'react-bootstrap-icons';
 import Link from 'next/link';
-import { deleteNote } from '@/lib/noteActions';
+import DeleteNoteButton from '@/components/DeleteNoteButton';
 
 type NoteCardProps = {
   id: number;
@@ -13,9 +10,27 @@ type NoteCardProps = {
   author: string;
   course: string;
   semester: string;
+  section: string | null;
+  instructor: string | null;
+  noteDate: Date | null;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+  fileName: string | null;
+  visibility?: 'PUBLIC' | 'PRIVATE';
   image?: string | null;
   showActions?: boolean;
 };
+
+function formatNoteDate(date: Date | null) {
+  if (!date) return 'Not recorded';
+
+  return new Intl.DateTimeFormat('en-US', {
+    month: '2-digit',
+    day: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
 
 const NoteCard = ({
   id,
@@ -24,35 +39,37 @@ const NoteCard = ({
   author,
   course,
   semester,
+  section,
+  instructor,
+  noteDate,
+  createdAt,
+  updatedAt,
+  fileName,
+  visibility,
   image,
   showActions = true,
 }: NoteCardProps) => {
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  const handleDelete = async () => {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this note?',
-    );
-
-    if (!confirmed) return;
-
-    setIsDeleting(true);
-
-    try {
-      await deleteNote(id);
-    } catch {
-      window.alert('Failed to delete the note.');
-    } finally {
-      setIsDeleting(false);
-    }
-  };
+  const wasEdited =
+    updatedAt !== null &&
+    (createdAt === null || updatedAt.getTime() > createdAt.getTime());
+  const fileType = fileName?.split('.').pop()?.toUpperCase() ?? 'FILE';
 
   return (
-    <Card className="h-100 border-dark border-2 position-relative">
+    <article className="card h-100 border-dark border-2 position-relative">
+      <div className="card-header bg-white border-0 pb-0">
+        <div className="d-flex justify-content-between align-items-center gap-2">
+          <div className="text-truncate">
+            <span className="fw-semibold">{course}</span>
+            <span className="ms-2">{semester}</span>
+          </div>
+          <span className="text-nowrap">{formatNoteDate(noteDate)}</span>
+        </div>
+      </div>
+      <h2 className="h5 px-3 pt-2 mb-0">{title}</h2>
 
       {/* Thumbnail */}
-      <Card.Body
-        className="border border-dark m-1 p-0"
+      <div
+        className="card-body border border-dark m-1 p-0"
         style={{
           height: '220px',
           flex: '0 0 220px',
@@ -67,9 +84,13 @@ const NoteCard = ({
         />
 
         {image ? (
-          <Card.Img
+          <Image
             src={image}
             alt={title}
+            className="card-img"
+            width={440}
+            height={220}
+            unoptimized
             style={{
               width: '100%',
               height: '100%',
@@ -86,21 +107,35 @@ const NoteCard = ({
               fontSize: '14px',
             }}
           >
-            {description || 'No preview available'}
+            {fileName && (
+              <div>
+                <span className="badge text-bg-secondary mb-2">
+                  {fileType}
+                </span>
+              </div>
+            )}
+            <div>{description || 'No preview available'}</div>
           </div>
         )}
-      </Card.Body>
+      </div>
 
       {/* Note information */}
-      <Card.Footer className="bg-white border-0">
+      <div className="card-footer bg-white border-0">
         <div className="d-flex justify-content-between align-items-end">
           <div>
-            <div className="fw-bold fs-5 mb-2">
-              {title}
-            </div>
-            <div>{author}</div>
-            <div>{course}</div>
-            <div>{semester}</div>
+            {(section || instructor) && (
+              <div className="small">
+                {[section ? `Section ${section}` : null, instructor]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            )}
+            <div>{`By ${author}`}</div>
+            {visibility && (
+              <div className="text-muted">
+                {visibility === 'PUBLIC' ? 'Public' : 'Private'}
+              </div>
+            )}
           </div>
 
           {/* Edit and delete buttons */}
@@ -109,25 +144,24 @@ const NoteCard = ({
               className="d-flex flex-column text-end position-relative"
               style={{ zIndex: 2 }}
             >
-              <Link href="editnote">
+              <Link href={`/notes/${id}/edit`}>
                 <PencilSquare />
               </Link>
 
-              <Button
-                type="button"
-                variant="link"
-                className="p-0 text-danger"
-                onClick={handleDelete}
-                disabled={isDeleting}
-                aria-label={`Delete ${title}`}
-              >
-                <Trash3 />
-              </Button>
+              <DeleteNoteButton noteId={id} title={title} />
             </div>
           )}
         </div>
-      </Card.Footer>
-    </Card>
+        <div className="small text-muted mt-2">
+          {createdAt
+            ? `Posted ${formatNoteDate(createdAt)}`
+            : 'Posted date unavailable'}
+          {wasEdited && updatedAt
+            ? ` · Edited ${formatNoteDate(updatedAt)}`
+            : ''}
+        </div>
+      </div>
+    </article>
   );
 };
 

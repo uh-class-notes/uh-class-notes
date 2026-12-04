@@ -17,6 +17,11 @@ enum Role {
   ADMIN
 }
 
+enum NoteVisibility {
+  PUBLIC
+  PRIVATE
+}
+
 model User {
   id           Int          @id @default(autoincrement())
   email        String       @unique
@@ -28,19 +33,35 @@ model User {
 }
 
 model Offering {
-  id       Int          @id @default(autoincrement())
+  id       Int               @id @default(autoincrement())
   termId   Int
   courseId Int
   campcode String
   crn      String
   seqnumb  String
   lastName String?
-  term     Term         @relation(fields: [termId], references: [id], onDelete: Cascade)
-  course   Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  term     Term              @relation(fields: [termId], references: [id], onDelete: Cascade)
+  course   Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
   savedBy  SavedClass[]
+  meetings OfferingMeeting[]
 
   @@unique([termId, campcode, crn])
   @@index([termId, courseId])
+}
+
+model OfferingMeeting {
+  id         Int       @id @default(autoincrement())
+  offeringId Int
+  days       String[]  @default([])
+  beginTime  String?
+  endTime    String?
+  startDate  DateTime? @db.Date
+  endDate    DateTime? @db.Date
+  building   String?
+  room       String?
+  offering   Offering  @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+
+  @@index([offeringId])
 }
 
 model Term {
@@ -74,21 +95,25 @@ model SavedClass {
 }
 
 model NoteData {
-  id          Int     @id @default(autoincrement())
-  title       String
-  userId      Int
-  semester    String
-  subjcode    String
-  crsenumb    String
-  section     String?
-  instructor  String?
-  fileData    Bytes?  @db.ByteA
-  fileName    String?
+  id           Int            @id @default(autoincrement())
+  title        String
+  userId       Int
+  semester     String
+  subjcode     String
+  crsenumb     String
+  section      String?
+  instructor   String?
+  noteDate     DateTime?      @db.Date
+  createdAt    DateTime?      @default(now())
+  updatedAt    DateTime?      @default(now()) @updatedAt
+  visibility   NoteVisibility @default(PUBLIC)
+  fileData     Bytes?         @db.ByteA
+  fileName     String?
   fileMimeType String?
-  imageUrl    String?
-  textContent String?
-  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  votes       NoteVote[]
+  imageUrl     String?
+  textContent  String?
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes        NoteVote[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])

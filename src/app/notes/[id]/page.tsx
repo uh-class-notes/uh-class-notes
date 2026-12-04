@@ -2,7 +2,9 @@ import { Card } from 'react-bootstrap';
 import { ArrowLeftShort } from 'react-bootstrap-icons';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { auth } from '@/lib/auth';
 import { getNoteImage } from '@/lib/noteImage';
+import { formatCourseNumber } from '@/lib/class-format';
 import { prisma } from '@/lib/prisma';
 
 const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) => {
@@ -21,6 +23,15 @@ const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) =
     },
   });
   if (!note) notFound();
+  if (note.visibility === 'PRIVATE') {
+    const session = await auth();
+    if (!session?.user?.email) notFound();
+    const owner = await prisma.user.findUnique({
+      where: { email: session.user.email },
+      select: { id: true },
+    });
+    if (!owner || owner.id !== note.userId) notFound();
+  }
   const image = getNoteImage(
     note.fileData,
     note.fileMimeType,
@@ -36,11 +47,19 @@ const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) =
         <div className="card-body">
           <h1>{note.title}</h1>
           <p className="mb-1">
-            {note.subjcode} {note.crsenumb}
+            {note.subjcode} {formatCourseNumber(note.crsenumb)}
             {note.section ? `, Section ${note.section}` : ''}
           </p>
           <p className="mb-1">{note.semester}</p>
+          {note.noteDate && (
+            <p className="mb-1">
+              Date: {note.noteDate.toISOString().slice(0, 10)}
+            </p>
+          )}
           {note.instructor && <p className="mb-1">Instructor: {note.instructor}</p>}
+          <p className="mb-1">
+            Visibility: {note.visibility === 'PUBLIC' ? 'Public' : 'Private'}
+          </p>
           <p>Posted by {note.user.email}</p>
 
           <hr />
