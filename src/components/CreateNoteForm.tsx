@@ -143,7 +143,7 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
           </Form.Group>
 
           <div className="d-flex gap-2 justify-content-end">
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="green">
               <PlusSquareFill className="me-2" />
               Submit
             </Button>

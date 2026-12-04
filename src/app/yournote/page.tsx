@@ -1,12 +1,18 @@
-import { Col, Container, Row } from 'react-bootstrap';
-import Link from 'next/link';
+import { Col, Container, Row, Button } from 'react-bootstrap';
+import { Plus } from 'react-bootstrap-icons';
 import NoteCard from '@/components/NoteCard';
+import NoteSearch from '@/components/NoteSearch';
 import { prisma } from '@/lib/prisma';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { getNoteImage } from '@/lib/noteImage';
 import { formatCourseNumber } from '@/lib/class-format';
 
-const YourNotesPage = async () => {
+type YourNotesPageProps = {
+  searchParams: Promise<{ course?: string }>;
+};
+
+const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
+  const { course } = await searchParams;
   // Get the logged-in user.
   const user = await loggedInProtectedPage();
 
@@ -17,10 +23,31 @@ const YourNotesPage = async () => {
     },
   });
 
+  const courseFilter = course
+    ? {
+        OR: [
+          {
+            subjcode: {
+              contains: course.split(/\s+/)[0],
+              mode: 'insensitive' as const,
+            },
+            crsenumb: {
+              contains:
+                course.split(/\s+/)[1] ?? course.split(/\s+/)[0],
+              mode: 'insensitive' as const,
+            },
+          },
+          { subjcode: { contains: course, mode: 'insensitive' as const } },
+          { crsenumb: { contains: course, mode: 'insensitive' as const } },
+        ],
+      }
+    : {};
+
   // Retrieve only the notes created by this user.
   const notes = await prisma.noteData.findMany({
     where: {
       userId: dbUser.id,
+      ...courseFilter,
     },
     orderBy: {
       id: 'desc',
@@ -39,16 +66,12 @@ const YourNotesPage = async () => {
       <Row className="p-3 mb-5" style={{ backgroundColor: 'rgb(224, 224, 224)' }}>
         <Col md={8}>
           <p className="form-label">Search for a class</p>
-          <input
-            type="text"
-            placeholder="Class name..."
-            className="form-control mb-4"
-          />
+          <NoteSearch />
         </Col>
-        <Col md="auto" className="d-flex align-items-end">
-          <Link href="/create" className="btn btn-primary">
-            Create Note
-          </Link>
+        <Col className="justify-content-end d-flex align-items-center">
+          <Button href="/create" variant="green">
+            Create <Plus size={20} className="mb-1" />
+          </Button>
         </Col>
       </Row>
 

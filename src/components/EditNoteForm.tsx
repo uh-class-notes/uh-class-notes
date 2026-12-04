@@ -98,7 +98,7 @@ const EditNoteForm = ({ classOptions, note }: EditNoteFormProps) => (
           <Link href="/yournote" className="btn btn-outline-secondary">
             Cancel
           </Link>
-          <Button type="submit" variant="primary">
+          <Button type="submit" variant="green">
             Save Changes
           </Button>
         </div>
