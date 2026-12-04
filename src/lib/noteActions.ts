@@ -41,6 +41,33 @@ function readOptionalText(formData: FormData, field: string) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+async function readUploadedFile(formData: FormData) {
+  const file = formData.get('file');
+
+  if (!(file instanceof File) || file.size === 0) {
+    return null;
+  }
+
+  const extension = file.name
+    .slice(file.name.lastIndexOf('.'))
+    .toLowerCase();
+  const fileMimeType = allowedUploadTypes[extension];
+
+  if (!fileMimeType) {
+    throw new Error('Upload an image, PDF, or common document file.');
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('The uploaded file must be 5 MB or smaller.');
+  }
+
+  return {
+    fileData: Buffer.from(await file.arrayBuffer()),
+    fileName: file.name.split(/[\\/]/).pop() || 'attachment',
+    fileMimeType,
+  };
+}
+
 export async function createNote(formData: FormData) {
   const user = await loggedInProtectedPage();
   const title = readRequiredText(formData, 'title', 'Title');
@@ -144,4 +171,94 @@ export async function deleteNote(noteId: number) {
 
   revalidatePath('/yournote');
   revalidatePath('/notes');
+  revalidatePath(`/notes/${noteId}`);
+}
+
+// Update an existing note.
+export async function updateNote(formData: FormData) {
+  const user = await loggedInProtectedPage();
+
+  const noteId = Number(formData.get('id'));
+
+  if (!Number.isInteger(noteId) || noteId <= 0) {
+    throw new Error('Invalid note ID.');
+  }
+
+  const title = readRequiredText(formData, 'title', 'Title');
+  const semester = readRequiredText(formData, 'semester', 'Semester');
+  const subjcode = readRequiredText(formData, 'subjcode', 'Subject code');
+  const crsenumb = readRequiredText(formData, 'crsenumb', 'Course number');
+  const section = readOptionalText(formData, 'section');
+  const instructor = readOptionalText(formData, 'instructor');
+  const textContent = readOptionalText(formData, 'textContent');
+
+  const dbUser = await prisma.user.findUnique({
+    where: {
+      email: user.email,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!dbUser) {
+    redirect('/auth/signin');
+  }
+
+  const existingNote = await prisma.noteData.findFirst({
+    where: {
+      id: noteId,
+      userId: dbUser.id,
+    },
+  });
+
+  if (!existingNote) {
+    throw new Error('Note not found or permission denied.');
+  }
+
+  // Read a replacement attachment, if provided.
+  const attachment = await readUploadedFile(formData);
+
+  // Preserve the original attachment if no new file is selected.
+  const fileData = attachment?.fileData ?? existingNote.fileData;
+  const imageUrl = attachment ? null : existingNote.imageUrl;
+
+  if (!textContent && !imageUrl && !fileData) {
+    throw new Error('Enter note text or provide a file.');
+  }
+
+  const result = await prisma.noteData.updateMany({
+    where: {
+      id: noteId,
+      userId: dbUser.id,
+    },
+    data: {
+      title,
+      semester,
+      subjcode,
+      crsenumb,
+      section,
+      instructor,
+      textContent,
+      ...(attachment
+        ? {
+            fileData: attachment.fileData,
+            fileName: attachment.fileName,
+            fileMimeType: attachment.fileMimeType,
+            imageUrl: null,
+          }
+        : {}),
+    },
+  });
+
+  if (result.count === 0) {
+    throw new Error('Note not found or permission denied.');
+  }
+
+  revalidatePath('/yournote');
+  revalidatePath('/notes');
+  revalidatePath(`/notes/${noteId}`);
+  revalidatePath(`/notes/${noteId}/edit`);
+
+  redirect('/yournote');
 }
