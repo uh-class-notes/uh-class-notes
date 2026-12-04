@@ -8,6 +8,7 @@
   --nat-navbar-highlight-bg: rgb(232, 232, 232);
   --nat-navbar-bg-rgb: 19, 114, 38;
   --nat-navbar-text-color: rgb(21, 21, 21);
+  --nat-btn-primary-bg: rgb(19, 114, 38);
 }
 
 html,
@@ -15,6 +16,7 @@ body {
   --bs-dark: var(--nat-navbar-bg);
   --bs-dark-rgb: var(--nat-navbar-bg-rgb);
   --bs-light-rgb: 236, 236, 236;
+  --bs-primary-rgb: var(--nat-btn-primary-bg);
   box-sizing: border-box;
   height: 100%;
   width: 100%;
@@ -79,4 +81,22 @@ a:hover {
     linear-gradient(to right, rgba(224, 224, 224, 1), rgba(0, 0, 0, 0.1)),
     url('/note-taking.webp');
   background-size: cover;
+}
+
+.btn-green {
+  background-color: var(--nat-btn-primary-bg);
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 0.25rem;
+  font-size: 1rem;
+  transition: background-color 0.3s ease;
+  transition: color 0.3s ease;
+}
+
+.btn-green:hover,
+.btn-green:focus,
+.btn-green:active {
+  background-color:rgb(52, 145, 71);
+  color: rgb(152, 152, 152);
 }
