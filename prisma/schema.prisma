@@ -104,6 +104,8 @@ model NoteData {
   section      String?
   instructor   String?
   noteDate     DateTime?      @db.Date
+  createdAt    DateTime?      @default(now())
+  updatedAt    DateTime?      @default(now()) @updatedAt
   visibility   NoteVisibility @default(PUBLIC)
   fileData     Bytes?         @db.ByteA
   fileName     String?

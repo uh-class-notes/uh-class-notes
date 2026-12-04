@@ -207,6 +207,7 @@ export async function createNote(formData: FormData) {
     redirect('/auth/signin');
   }
 
+  const now = new Date();
   await prisma.noteData.create({
     data: {
       title,
@@ -217,6 +218,8 @@ export async function createNote(formData: FormData) {
       section: classOffering.section,
       instructor: classOffering.instructor,
       noteDate,
+      createdAt: now,
+      updatedAt: now,
       visibility,
       textContent,
       imageUrl,
@@ -341,6 +344,7 @@ export async function updateNote(formData: FormData) {
       section: classOffering.section,
       instructor: classOffering.instructor,
       noteDate,
+      updatedAt: new Date(),
       visibility: visibilityValue,
       textContent,
       ...(attachment

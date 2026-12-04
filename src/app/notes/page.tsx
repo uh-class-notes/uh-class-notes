@@ -114,6 +114,12 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
                       author={authors.get(note.userId) ?? 'Unknown'}
                       course={`${note.subjcode} ${formatCourseNumber(note.crsenumb)}`}
                       semester={note.semester}
+                      section={note.section}
+                      instructor={note.instructor}
+                      noteDate={note.noteDate}
+                      createdAt={note.createdAt}
+                      updatedAt={note.updatedAt}
+                      fileName={note.fileName}
                       image={getNoteImage(
                         note.fileData,
                         note.fileMimeType,
