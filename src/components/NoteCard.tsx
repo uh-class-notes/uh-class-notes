@@ -1,10 +1,7 @@
-'use client';
-
-import { useState } from 'react';
-import { Card, Button } from 'react-bootstrap';
-import { PencilSquare, Trash3 } from 'react-bootstrap-icons';
+import Image from 'next/image';
+import { PencilSquare } from 'react-bootstrap-icons';
 import Link from 'next/link';
-import { deleteNote } from '@/lib/noteActions';
+import DeleteNoteButton from '@/components/DeleteNoteButton';
 
 type NoteCardProps = {
   id: number;
@@ -29,32 +26,12 @@ const NoteCard = ({
   image,
   showActions = true,
 }: NoteCardProps) => {
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  const handleDelete = async () => {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this note?',
-    );
-
-    if (!confirmed) return;
-
-    setIsDeleting(true);
-
-    try {
-      await deleteNote(id);
-    } catch {
-      window.alert('Failed to delete the note.');
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
   return (
-    <Card className="h-100 border-dark border-2 position-relative">
+    <article className="card h-100 border-dark border-2 position-relative">
 
       {/* Thumbnail */}
-      <Card.Body
-        className="border border-dark m-1 p-0"
+      <div
+        className="card-body border border-dark m-1 p-0"
         style={{
           height: '220px',
           flex: '0 0 220px',
@@ -69,9 +46,13 @@ const NoteCard = ({
         />
 
         {image ? (
-          <Card.Img
+          <Image
             src={image}
             alt={title}
+            className="card-img"
+            width={440}
+            height={220}
+            unoptimized
             style={{
               width: '100%',
               height: '100%',
@@ -91,10 +72,10 @@ const NoteCard = ({
             {description || 'No preview available'}
           </div>
         )}
-      </Card.Body>
+      </div>
 
       {/* Note information */}
-      <Card.Footer className="bg-white border-0">
+      <div className="card-footer bg-white border-0">
         <div className="d-flex justify-content-between align-items-end">
           <div>
             <div className="fw-bold fs-5 mb-2">
@@ -120,21 +101,12 @@ const NoteCard = ({
                 <PencilSquare />
               </Link>
 
-              <Button
-                type="button"
-                variant="link"
-                className="p-0 text-danger"
-                onClick={handleDelete}
-                disabled={isDeleting}
-                aria-label={`Delete ${title}`}
-              >
-                <Trash3 />
-              </Button>
+              <DeleteNoteButton noteId={id} title={title} />
             </div>
           )}
         </div>
-      </Card.Footer>
-    </Card>
+      </div>
+    </article>
   );
 };
 
