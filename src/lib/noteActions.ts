@@ -190,6 +190,13 @@ export async function updateNote(formData: FormData) {
   const crsenumb = readRequiredText(formData, 'crsenumb', 'Course number');
   const section = readOptionalText(formData, 'section');
   const instructor = readOptionalText(formData, 'instructor');
+  const visibilityValue = readRequiredText(formData, 'visibility', 'Visibility');
+  if (
+    visibilityValue !== NoteVisibility.PUBLIC &&
+    visibilityValue !== NoteVisibility.PRIVATE
+  ) {
+    throw new Error('Visibility must be public or private.');
+  }
   const textContent = readOptionalText(formData, 'textContent');
 
   const dbUser = await prisma.user.findUnique({
@@ -239,6 +246,7 @@ export async function updateNote(formData: FormData) {
       crsenumb,
       section,
       instructor,
+      visibility: visibilityValue,
       textContent,
       ...(attachment
         ? {
