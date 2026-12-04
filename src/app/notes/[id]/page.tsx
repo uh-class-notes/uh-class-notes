@@ -51,6 +51,11 @@ const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) =
             {note.section ? `, Section ${note.section}` : ''}
           </p>
           <p className="mb-1">{note.semester}</p>
+          {note.noteDate && (
+            <p className="mb-1">
+              Date: {note.noteDate.toISOString().slice(0, 10)}
+            </p>
+          )}
           {note.instructor && <p className="mb-1">Instructor: {note.instructor}</p>}
           <p className="mb-1">
             Visibility: {note.visibility === 'PUBLIC' ? 'Public' : 'Private'}

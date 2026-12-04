@@ -16,6 +16,7 @@ type EditNoteFormProps = {
     subjcode: string;
     crsenumb: string;
     section: string | null;
+    noteDate: string | null;
     instructor: string | null;
     visibility: 'PUBLIC' | 'PRIVATE';
     fileName: string | null;
@@ -64,6 +65,7 @@ const EditNoteForm = ({ classOptions, note }: EditNoteFormProps) => (
             subjcode: note.subjcode,
             crsenumb: note.crsenumb,
             section: note.section,
+            noteDate: note.noteDate,
           }}
         />
 

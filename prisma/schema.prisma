@@ -103,6 +103,7 @@ model NoteData {
   crsenumb     String
   section      String?
   instructor   String?
+  noteDate     DateTime?      @db.Date
   visibility   NoteVisibility @default(PUBLIC)
   fileData     Bytes?         @db.ByteA
   fileName     String?

@@ -5,6 +5,11 @@ import { redirect } from 'next/navigation';
 import { NoteVisibility } from '@prisma/client';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
+import {
+  formatDatabaseDate,
+  getAllowedClassDates,
+  type ClassMeetingSchedule,
+} from '@/lib/class-schedule';
 
 const allowedUploadTypes: Record<string, string> = {
   '.avif': 'image/avif',
@@ -81,6 +86,13 @@ async function resolveOffering(
     },
     select: {
       lastName: true,
+      meetings: {
+        select: {
+          days: true,
+          startDate: true,
+          endDate: true,
+        },
+      },
     },
   });
 
@@ -91,7 +103,25 @@ async function resolveOffering(
   return {
     section,
     instructor: section ? offering.lastName : null,
+    meetings: offering.meetings.map((meeting) => ({
+      days: meeting.days,
+      startDate: formatDatabaseDate(meeting.startDate),
+      endDate: formatDatabaseDate(meeting.endDate),
+    })),
   };
+}
+
+function readClassNoteDate(
+  formData: FormData,
+  meetings: ClassMeetingSchedule[],
+) {
+  const date = readRequiredText(formData, 'noteDate', 'Date');
+  if (!getAllowedClassDates(meetings).includes(date)) {
+    throw new Error(
+      'Choose a date that matches the selected class schedule.',
+    );
+  }
+  return new Date(`${date}T00:00:00.000Z`);
 }
 
 async function readUploadedFile(formData: FormData) {
@@ -133,6 +163,7 @@ export async function createNote(formData: FormData) {
     crsenumb,
     readRequiredText(formData, 'section', 'Section'),
   );
+  const noteDate = readClassNoteDate(formData, classOffering.meetings);
   const visibilityValue = readRequiredText(formData, 'visibility', 'Visibility');
   if (
     visibilityValue !== NoteVisibility.PUBLIC &&
@@ -185,6 +216,7 @@ export async function createNote(formData: FormData) {
       crsenumb,
       section: classOffering.section,
       instructor: classOffering.instructor,
+      noteDate,
       visibility,
       textContent,
       imageUrl,
@@ -251,6 +283,7 @@ export async function updateNote(formData: FormData) {
     crsenumb,
     readRequiredText(formData, 'section', 'Section'),
   );
+  const noteDate = readClassNoteDate(formData, classOffering.meetings);
   const visibilityValue = readRequiredText(formData, 'visibility', 'Visibility');
   if (
     visibilityValue !== NoteVisibility.PUBLIC &&
@@ -307,6 +340,7 @@ export async function updateNote(formData: FormData) {
       crsenumb,
       section: classOffering.section,
       instructor: classOffering.instructor,
+      noteDate,
       visibility: visibilityValue,
       textContent,
       ...(attachment

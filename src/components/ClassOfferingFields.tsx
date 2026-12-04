@@ -3,6 +3,10 @@
 import { useState } from 'react';
 import { Col, Form, Row } from 'react-bootstrap';
 import { formatCourseNumber } from '@/lib/class-format';
+import {
+  getAllowedClassDates,
+  type ClassMeetingSchedule,
+} from '@/lib/class-schedule';
 
 export type ClassOption = {
   subjcode: string;
@@ -14,6 +18,7 @@ export type ClassOption = {
   termCode: string;
   year: number;
   semesterCode: string;
+  meetings: ClassMeetingSchedule[];
 };
 
 type CourseChoice = {
@@ -33,6 +38,7 @@ type ClassOfferingFieldsProps = {
     subjcode: string;
     crsenumb: string;
     section: string | null;
+    noteDate: string | null;
   };
 };
 
@@ -161,6 +167,7 @@ const ClassOfferingFields = ({
       ? initialOffering.seqnumb
       : '',
   );
+  const [noteDate, setNoteDate] = useState(initial?.noteDate ?? '');
 
   const years = uniqueSorted(classOptions.map((item) => String(item.year)));
   const semesters = uniqueSorted(
@@ -191,6 +198,10 @@ const ClassOfferingFields = ({
   );
   const selectedSection =
     matchingSections.find((item) => item.seqnumb === section) ?? null;
+  const allowedDates = selectedSection
+    ? getAllowedClassDates(selectedSection.meetings)
+    : [];
+  const selectedNoteDate = allowedDates.includes(noteDate) ? noteDate : '';
   const instructor = selectedSection?.lastName ?? '';
   const searchTerms = courseSearch.toLowerCase().match(/[a-z0-9]+/g) ?? [];
   const matchingCourseChoices = searchTerms.length > 0
@@ -429,14 +440,54 @@ const ClassOfferingFields = ({
         </Col>
       </Row>
 
-      <Form.Group className="mb-3" controlId="noteInstructor">
-        <Form.Label>Instructor</Form.Label>
-        <div className="form-control-plaintext" aria-live="polite">
-          {instructor || (
-            <span className="text-muted">Select a section</span>
-          )}
-        </div>
-      </Form.Group>
+      <Row>
+        <Col md={6}>
+          <Form.Group className="mb-3" controlId="noteInstructor">
+            <Form.Label>Instructor</Form.Label>
+            <div className="form-control-plaintext" aria-live="polite">
+              {instructor || (
+                <span className="text-muted">Select a section</span>
+              )}
+            </div>
+          </Form.Group>
+        </Col>
+        <Col md={6}>
+          <Form.Group className="mb-3" controlId="noteDate">
+            <Form.Label>Date</Form.Label>
+            <Form.Select
+              name="noteDate"
+              value={selectedNoteDate}
+              onChange={(event) => setNoteDate(event.target.value)}
+              disabled={!selectedSection}
+              required
+            >
+              <option value="">
+                {selectedSection
+                  ? allowedDates.length > 0
+                    ? 'Select date taken'
+                    : 'No schedule dates available'
+                  : 'Select a section first'}
+              </option>
+              {allowedDates.map((date) => (
+                <option key={date} value={date}>
+                  {new Intl.DateTimeFormat('en-US', {
+                    weekday: 'long',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                    timeZone: 'UTC',
+                  }).format(new Date(`${date}T00:00:00.000Z`))}
+                </option>
+              ))}
+            </Form.Select>
+            {selectedSection && allowedDates.length === 0 && (
+              <Form.Text className="text-muted">
+                No schedule dates are available for this section.
+              </Form.Text>
+            )}
+          </Form.Group>
+        </Col>
+      </Row>
     </>
   );
 };

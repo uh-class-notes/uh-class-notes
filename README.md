@@ -43,11 +43,12 @@ Open [http://localhost:3000](http://localhost:3000) to view the application.
 | `npm start` | Start the production server |
 | `npm run lint` | Run ESLint |
 | `npm run playwright` | Run Playwright tests (build first) |
+| `npm run seed` | Create development accounts and import UH class data |
 | `npm run import:classes` | Import class offerings and meeting schedules from the UH API |
 
-The class importer defaults to term `202710` and campus `MAN`. Set `UH_TERM` and
-`UH_CAMPUS` to import another term or campus. Apply database migrations before
-running the importer.
+Both import commands default to term `202710` and campus `MAN`. Set `UH_TERM`
+and `UH_CAMPUS` to import another term or campus. Apply database migrations
+before importing.
 
 ## Project Structure
 

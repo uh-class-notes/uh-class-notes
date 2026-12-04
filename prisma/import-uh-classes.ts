@@ -66,7 +66,9 @@ async function getApi(endpoint: string, params: Record<string, string> = {}) {
     url.searchParams.set(key, value);
   }
 
-  const response = await fetch(url);
+  const response = await fetch(url, {
+    headers: { 'X-Recaptcha-Token': '' },
+  });
   if (!response.ok) {
     throw new Error(`${endpoint} request failed: HTTP ${response.status}`);
   }
@@ -94,10 +96,7 @@ function getSubjects(
   const subjects = new Map<string, Subject>();
 
   for (const row of records) {
-    if (
-      row.stvtermCode !== termCode ||
-      row.ssbsectCampCode !== campusCode
-    ) {
+    if (row.stvtermCode !== termCode || row.ssbsectCampCode !== campusCode) {
       continue;
     }
 
@@ -196,11 +195,7 @@ export async function importUhClasses(
   }
 
   console.log(`Fetching ${termCode} subjects for campus ${campusCode}...`);
-  const subjects = getSubjects(
-    await getApi('subjects'),
-    termCode,
-    campusCode,
-  );
+  const subjects = getSubjects(await getApi('subjects'), termCode, campusCode);
   if (subjects.length === 0) {
     throw new Error(
       `No subjects found for term ${termCode} and campus ${campusCode}.`,
