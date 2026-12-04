@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Button, Card, Form } from 'react-bootstrap';
+import { Button, Card, Col, Form, Row } from 'react-bootstrap';
 import ClassOfferingFields, {
   type ClassOption,
 } from '@/components/ClassOfferingFields';
@@ -29,16 +29,33 @@ const EditNoteForm = ({ classOptions, note }: EditNoteFormProps) => (
       <Form action={updateNote}>
         <input type="hidden" name="id" value={note.id} />
 
-        <Form.Group className="mb-3" controlId="noteTitle">
-          <Form.Label>Title</Form.Label>
-          <Form.Control
-            name="title"
-            type="text"
-            defaultValue={note.title}
-            maxLength={120}
-            required
-          />
-        </Form.Group>
+        <Row>
+          <Col md={8}>
+            <Form.Group className="mb-3" controlId="noteTitle">
+              <Form.Label>Title</Form.Label>
+              <Form.Control
+                name="title"
+                type="text"
+                defaultValue={note.title}
+                maxLength={120}
+                required
+              />
+            </Form.Group>
+          </Col>
+          <Col md={4}>
+            <Form.Group className="mb-3" controlId="noteVisibility">
+              <Form.Label>Visibility</Form.Label>
+              <Form.Select
+                name="visibility"
+                defaultValue={note.visibility}
+                required
+              >
+                <option value="PUBLIC">Public</option>
+                <option value="PRIVATE">Private</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+        </Row>
 
         <ClassOfferingFields
           classOptions={classOptions}
@@ -49,18 +66,6 @@ const EditNoteForm = ({ classOptions, note }: EditNoteFormProps) => (
             section: note.section,
           }}
         />
-
-        <Form.Group className="mb-3" controlId="noteVisibility">
-          <Form.Label>Visibility</Form.Label>
-          <Form.Select
-            name="visibility"
-            defaultValue={note.visibility}
-            required
-          >
-            <option value="PUBLIC">Public</option>
-            <option value="PRIVATE">Private</option>
-          </Form.Select>
-        </Form.Group>
 
         <Form.Group className="mb-3" controlId="noteText">
           <Form.Label>Note Text</Form.Label>
