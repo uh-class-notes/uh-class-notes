@@ -1,26 +1,18 @@
-import { Card, Row, Col, Container } from 'react-bootstrap';
-import { Bookmark, Download, ArrowLeftShort } from 'react-bootstrap-icons';
+import { Card } from 'react-bootstrap';
+import { ArrowLeftShort } from 'react-bootstrap-icons';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
+import { auth } from '@/lib/auth';
 import { getNoteImage } from '@/lib/noteImage';
+import { prisma } from '@/lib/prisma';
 
-const NoteDetailPage = async ({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) => {
+const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   const noteId = Number(id);
-
-  if (!Number.isInteger(noteId) || noteId <= 0) {
-    notFound();
-  }
+  if (!Number.isSafeInteger(noteId) || noteId < 1) notFound();
 
   const note = await prisma.noteData.findUnique({
-    where: {
-      id: noteId,
-    },
+    where: { id: noteId },
     include: {
       user: {
         select: {
@@ -29,55 +21,65 @@ const NoteDetailPage = async ({
       },
     },
   });
-
   if (!note) notFound();
-
-  const image = getNoteImage(note);
+  if (note.visibility === 'PRIVATE') {
+    const session = await auth();
+    if (!session?.user?.email) notFound();
+    const owner = await prisma.user.findUnique({
+      where: { email: session.user.email },
+      select: { id: true },
+    });
+    if (!owner || owner.id !== note.userId) notFound();
+  }
+  const image = getNoteImage(
+    note.fileData,
+    note.fileMimeType,
+    note.imageUrl,
+  );
 
   return (
     <main className="container py-4">
       <Link href="/notes" className="text-decoration-none">
-        <ArrowLeftShort /> Back
+        <ArrowLeftShort /> Back to notes
       </Link>
-
-      <Card>
-        <Container fluid className="py-3">
-          <Row>
-            <Col className="justify-content-start">
-              <h3>{note.title}</h3>
-            </Col>
-
-            <Col className="d-flex justify-content-end">
-              <Download size={25} className="m-2" />
-              <Bookmark size={25} className="m-2" />
-            </Col>
-          </Row>
-
-          <Row className="mt-2">
-            <p>{note.subjcode} {note.crsenumb}</p>
-            <p>{note.semester}</p>
-            <p>{note.user.email}</p>
-          </Row>
+      <Card className="mt-3">
+        <div className="card-body">
+          <h1>{note.title}</h1>
+          <p className="mb-1">
+            {note.subjcode} {note.crsenumb}
+            {note.section ? `, Section ${note.section}` : ''}
+          </p>
+          <p className="mb-1">{note.semester}</p>
+          {note.instructor && <p className="mb-1">Instructor: {note.instructor}</p>}
+          <p className="mb-1">
+            Visibility: {note.visibility === 'PUBLIC' ? 'Public' : 'Private'}
+          </p>
+          <p>Posted by {note.user.email}</p>
 
           <hr />
 
           {note.textContent && (
-            <p style={{ whiteSpace: 'pre-wrap' }}>
+            <div className="mb-4" style={{ whiteSpace: 'pre-wrap' }}>
               {note.textContent}
-            </p>
+            </div>
           )}
 
           {image && (
-            <div className="text-center mt-3">
-              <img
-                src={image}
-                alt={note.title}
-                className="img-fluid rounded"
-                style={{ maxWidth: '100%' }}
-              />
+            <img
+              src={image}
+              alt={`${note.title} image`}
+              className="img-fluid mb-4"
+            />
+          )}
+
+          {note.fileName && (
+            <div>
+              <a href={`/api/notes/${note.id}/file`} download={note.fileName}>
+                Download {note.fileName}
+              </a>
             </div>
           )}
-        </Container>
+        </div>
       </Card>
     </main>
   );
