@@ -10,10 +10,27 @@ type NoteCardProps = {
   author: string;
   course: string;
   semester: string;
+  section: string | null;
+  instructor: string | null;
+  noteDate: Date | null;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+  fileName: string | null;
   visibility?: 'PUBLIC' | 'PRIVATE';
   image?: string | null;
   showActions?: boolean;
 };
+
+function formatNoteDate(date: Date | null) {
+  if (!date) return 'Not recorded';
+
+  return new Intl.DateTimeFormat('en-US', {
+    month: '2-digit',
+    day: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
 
 const NoteCard = ({
   id,
@@ -22,12 +39,33 @@ const NoteCard = ({
   author,
   course,
   semester,
+  section,
+  instructor,
+  noteDate,
+  createdAt,
+  updatedAt,
+  fileName,
   visibility,
   image,
   showActions = true,
 }: NoteCardProps) => {
+  const wasEdited =
+    updatedAt !== null &&
+    (createdAt === null || updatedAt.getTime() > createdAt.getTime());
+  const fileType = fileName?.split('.').pop()?.toUpperCase() ?? 'FILE';
+
   return (
     <article className="card h-100 border-dark border-2 position-relative">
+      <div className="card-header bg-white border-0 pb-0">
+        <div className="d-flex justify-content-between align-items-center gap-2">
+          <div className="text-truncate">
+            <span className="fw-semibold">{course}</span>
+            <span className="ms-2">{semester}</span>
+          </div>
+          <span className="text-nowrap">{formatNoteDate(noteDate)}</span>
+        </div>
+      </div>
+      <h2 className="h5 px-3 pt-2 mb-0">{title}</h2>
 
       {/* Thumbnail */}
       <div
@@ -69,7 +107,14 @@ const NoteCard = ({
               fontSize: '14px',
             }}
           >
-            {description || 'No preview available'}
+            {fileName && (
+              <div>
+                <span className="badge text-bg-secondary mb-2">
+                  {fileType}
+                </span>
+              </div>
+            )}
+            <div>{description || 'No preview available'}</div>
           </div>
         )}
       </div>
@@ -78,12 +123,14 @@ const NoteCard = ({
       <div className="card-footer bg-white border-0">
         <div className="d-flex justify-content-between align-items-end">
           <div>
-            <div className="fw-bold fs-5 mb-2">
-              {title}
-            </div>
-            <div>{author}</div>
-            <div>{course}</div>
-            <div>{semester}</div>
+            {(section || instructor) && (
+              <div className="small">
+                {[section ? `Section ${section}` : null, instructor]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            )}
+            <div>{`By ${author}`}</div>
             {visibility && (
               <div className="text-muted">
                 {visibility === 'PUBLIC' ? 'Public' : 'Private'}
@@ -104,6 +151,14 @@ const NoteCard = ({
               <DeleteNoteButton noteId={id} title={title} />
             </div>
           )}
+        </div>
+        <div className="small text-muted mt-2">
+          {createdAt
+            ? `Posted ${formatNoteDate(createdAt)}`
+            : 'Posted date unavailable'}
+          {wasEdited && updatedAt
+            ? ` · Edited ${formatNoteDate(updatedAt)}`
+            : ''}
         </div>
       </div>
     </article>

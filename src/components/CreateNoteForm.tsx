@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ChangeEvent } from 'react';
-import { Button, Card, Form } from 'react-bootstrap';
+import { Button, Card, Col, Form, Row } from 'react-bootstrap';
 import { PlusSquareFill } from 'react-bootstrap-icons';
 import ClassOfferingFields, {
   type ClassOption,
@@ -57,36 +57,35 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
     <Card>
       <Card.Body>
         <form action={createNote}>
-          <Form.Group
-            className="mb-3"
-            controlId="noteTitle"
-          >
-            <Form.Label>Title</Form.Label>
-            <Form.Control
-              name="title"
-              type="text"
-              maxLength={120}
-              required
-            />
-          </Form.Group>
+          <Row>
+            <Col md={8}>
+              <Form.Group className="mb-3" controlId="noteTitle">
+                <Form.Label>Title</Form.Label>
+                <Form.Control
+                  name="title"
+                  type="text"
+                  maxLength={120}
+                  required
+                />
+              </Form.Group>
+            </Col>
+            <Col md={4}>
+              <Form.Group className="mb-3" controlId="noteVisibility">
+                <Form.Label>Visibility</Form.Label>
+                <Form.Select
+                  name="visibility"
+                  value={visibility}
+                  onChange={(event) => setVisibility(event.target.value)}
+                  required
+                >
+                  <option value="PUBLIC">Public</option>
+                  <option value="PRIVATE">Private</option>
+                </Form.Select>
+              </Form.Group>
+            </Col>
+          </Row>
 
           <ClassOfferingFields classOptions={classOptions} />
-
-          <Form.Group
-            className="mb-3"
-            controlId="noteVisibility"
-          >
-            <Form.Label>Visibility</Form.Label>
-            <Form.Select
-              name="visibility"
-              value={visibility}
-              onChange={(event) => setVisibility(event.target.value)}
-              required
-            >
-              <option value="PUBLIC">Public</option>
-              <option value="PRIVATE">Private</option>
-            </Form.Select>
-          </Form.Group>
 
           <Form.Group
             className="mb-3"

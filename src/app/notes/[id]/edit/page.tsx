@@ -42,6 +42,7 @@ const EditNotePage = async ({
       crsenumb: true,
       section: true,
       instructor: true,
+      noteDate: true,
       visibility: true,
       fileName: true,
       textContent: true,
@@ -56,6 +57,9 @@ const EditNotePage = async ({
     include: {
       course: true,
       term: true,
+      meetings: {
+        select: { days: true, startDate: true, endDate: true },
+      },
     },
     orderBy: [
       { term: { year: 'asc' } },
@@ -75,13 +79,22 @@ const EditNotePage = async ({
     termCode: offering.term.code,
     year: offering.term.year,
     semesterCode: offering.term.semester,
+    meetings: offering.meetings.map((meeting) => ({
+      days: meeting.days,
+      startDate: meeting.startDate?.toISOString().slice(0, 10) ?? null,
+      endDate: meeting.endDate?.toISOString().slice(0, 10) ?? null,
+    })),
   }));
+  const noteDate = note.noteDate?.toISOString().slice(0, 10) ?? null;
 
   return (
     <main className="container py-5">
       <h1 className="text-center mb-4">Edit Note</h1>
       <Container>
-        <EditNoteForm classOptions={classOptions} note={note} />
+        <EditNoteForm
+          classOptions={classOptions}
+          note={{ ...note, noteDate }}
+        />
       </Container>
     </main>
   );

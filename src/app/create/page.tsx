@@ -9,6 +9,9 @@ const Create = async () => {
     include: {
       course: true,
       term: true,
+      meetings: {
+        select: { days: true, startDate: true, endDate: true },
+      },
     },
     orderBy: [
       { term: { year: 'asc' } },
@@ -28,6 +31,11 @@ const Create = async () => {
     termCode: offering.term.code,
     year: offering.term.year,
     semesterCode: offering.term.semester,
+    meetings: offering.meetings.map((meeting) => ({
+      days: meeting.days,
+      startDate: meeting.startDate?.toISOString().slice(0, 10) ?? null,
+      endDate: meeting.endDate?.toISOString().slice(0, 10) ?? null,
+    })),
   }));
 
   return (

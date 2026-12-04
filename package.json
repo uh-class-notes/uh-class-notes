@@ -11,6 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "seed": "npx tsx prisma/seed.ts",
+    "import:classes": "npx tsx prisma/import-uh-classes-cli.ts",
     "playwright": "npx playwright test"
   },
   "dependencies": {
