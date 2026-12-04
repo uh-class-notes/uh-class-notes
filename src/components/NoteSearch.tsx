@@ -1,14 +1,14 @@
-'use client';
+"use client";
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 const NoteSearch = () => {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState(searchParams.get('course') ?? '');
 
-  // Debounce updates to the URL
   useEffect(() => {
     const timeout = setTimeout(() => {
       const params = new URLSearchParams(searchParams.toString());
@@ -17,9 +17,8 @@ const NoteSearch = () => {
       } else {
         params.delete('course');
       }
-      router.replace(`/notes?${params.toString()}`);
+      router.replace(`${pathname}?${params.toString()}`);
     }, 300);
-
     return () => clearTimeout(timeout);
   }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 

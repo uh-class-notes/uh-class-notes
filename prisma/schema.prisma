@@ -33,19 +33,35 @@ model User {
 }
 
 model Offering {
-  id       Int          @id @default(autoincrement())
+  id       Int               @id @default(autoincrement())
   termId   Int
   courseId Int
   campcode String
   crn      String
   seqnumb  String
   lastName String?
-  term     Term         @relation(fields: [termId], references: [id], onDelete: Cascade)
-  course   Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  term     Term              @relation(fields: [termId], references: [id], onDelete: Cascade)
+  course   Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
   savedBy  SavedClass[]
+  meetings OfferingMeeting[]
 
   @@unique([termId, campcode, crn])
   @@index([termId, courseId])
+}
+
+model OfferingMeeting {
+  id         Int       @id @default(autoincrement())
+  offeringId Int
+  days       String[]  @default([])
+  beginTime  String?
+  endTime    String?
+  startDate  DateTime? @db.Date
+  endDate    DateTime? @db.Date
+  building   String?
+  room       String?
+  offering   Offering  @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+
+  @@index([offeringId])
 }
 
 model Term {
@@ -87,6 +103,9 @@ model NoteData {
   crsenumb     String
   section      String?
   instructor   String?
+  noteDate     DateTime?      @db.Date
+  createdAt    DateTime?      @default(now())
+  updatedAt    DateTime?      @default(now()) @updatedAt
   visibility   NoteVisibility @default(PUBLIC)
   fileData     Bytes?         @db.ByteA
   fileName     String?

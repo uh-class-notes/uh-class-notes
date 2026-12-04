@@ -1,11 +1,18 @@
 import { Col, Container, Row, Button } from 'react-bootstrap';
-import Link from 'next/link';
+import { Plus } from 'react-bootstrap-icons';
 import NoteCard from '@/components/NoteCard';
+import NoteSearch from '@/components/NoteSearch';
 import { prisma } from '@/lib/prisma';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { getNoteImage } from '@/lib/noteImage';
+import { formatCourseNumber } from '@/lib/class-format';
 
-const YourNotesPage = async () => {
+type YourNotesPageProps = {
+  searchParams: Promise<{ course?: string }>;
+};
+
+const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
+  const { course } = await searchParams;
   // Get the logged-in user.
   const user = await loggedInProtectedPage();
 
@@ -16,10 +23,31 @@ const YourNotesPage = async () => {
     },
   });
 
+  const courseFilter = course
+    ? {
+        OR: [
+          {
+            subjcode: {
+              contains: course.split(/\s+/)[0],
+              mode: 'insensitive' as const,
+            },
+            crsenumb: {
+              contains:
+                course.split(/\s+/)[1] ?? course.split(/\s+/)[0],
+              mode: 'insensitive' as const,
+            },
+          },
+          { subjcode: { contains: course, mode: 'insensitive' as const } },
+          { crsenumb: { contains: course, mode: 'insensitive' as const } },
+        ],
+      }
+    : {};
+
   // Retrieve only the notes created by this user.
   const notes = await prisma.noteData.findMany({
     where: {
       userId: dbUser.id,
+      ...courseFilter,
     },
     orderBy: {
       id: 'desc',
@@ -35,18 +63,16 @@ const YourNotesPage = async () => {
           <p>View all the notes you have created here</p>
         </Col>
       </Row>
-      <Row className="p-3 mb-5" style={{backgroundColor: 'rgb(224, 224, 224)'}}>
-        <p className="form-label">Search for a class</p>
-          <input
-            type="text"
-            placeholder="Class name..."
-            className="form-control mb-4"
-          />
-        <Link href="/create">
-          <Button variant="primary">
-            Create Note
+      <Row className="p-3 mb-5" style={{ backgroundColor: 'rgb(224, 224, 224)' }}>
+        <Col md={8}>
+          <p className="form-label">Search for a class</p>
+          <NoteSearch />
+        </Col>
+        <Col className="justify-content-end d-flex align-items-center">
+          <Button href="/create" variant="green">
+            Create <Plus size={20} className="mb-1" />
           </Button>
-        </Link>
+        </Col>
       </Row>
 
       {notes.length === 0 ? (
@@ -63,8 +89,14 @@ const YourNotesPage = async () => {
                 title={note.title}
                 description={note.textContent ?? ''}
                 author={dbUser.email}
-                course={`${note.subjcode} ${note.crsenumb}`}
+                course={`${note.subjcode} ${formatCourseNumber(note.crsenumb)}`}
                 semester={note.semester}
+                section={note.section}
+                instructor={note.instructor}
+                noteDate={note.noteDate}
+                createdAt={note.createdAt}
+                updatedAt={note.updatedAt}
+                fileName={note.fileName}
                 visibility={note.visibility}
                 image={getNoteImage(
                   note.fileData,

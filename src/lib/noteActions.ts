@@ -5,6 +5,11 @@ import { redirect } from 'next/navigation';
 import { NoteVisibility } from '@prisma/client';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
+import {
+  formatDatabaseDate,
+  getAllowedClassDates,
+  type ClassMeetingSchedule,
+} from '@/lib/class-schedule';
 
 const allowedUploadTypes: Record<string, string> = {
   '.avif': 'image/avif',
@@ -41,6 +46,84 @@ function readOptionalText(formData: FormData, field: string) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+async function resolveOffering(
+  semester: string,
+  subjcode: string,
+  crsenumb: string,
+  section: string,
+) {
+  const semesterMatch = /^(Fall|Spring|Summer|Term \d+) (\d{4})$/.exec(
+    semester,
+  );
+  if (!semesterMatch) {
+    throw new Error('Select a valid semester from the class catalog.');
+  }
+
+  const semesterCode =
+    semesterMatch[1] === 'Fall'
+      ? '10'
+      : semesterMatch[1] === 'Spring'
+        ? '20'
+        : semesterMatch[1] === 'Summer'
+          ? '30'
+          : semesterMatch[1].slice('Term '.length);
+  const year = Number(semesterMatch[2]);
+  const offering = await prisma.offering.findFirst({
+    where: {
+      term: {
+        is: {
+          year,
+          semester: semesterCode,
+        },
+      },
+      course: {
+        is: {
+          subjcode,
+          crsenumb,
+        },
+      },
+      seqnumb: section,
+    },
+    select: {
+      lastName: true,
+      meetings: {
+        select: {
+          days: true,
+          startDate: true,
+          endDate: true,
+        },
+      },
+    },
+  });
+
+  if (!offering) {
+    throw new Error('Select a class and section from the class catalog.');
+  }
+
+  return {
+    section,
+    instructor: section ? offering.lastName : null,
+    meetings: offering.meetings.map((meeting) => ({
+      days: meeting.days,
+      startDate: formatDatabaseDate(meeting.startDate),
+      endDate: formatDatabaseDate(meeting.endDate),
+    })),
+  };
+}
+
+function readClassNoteDate(
+  formData: FormData,
+  meetings: ClassMeetingSchedule[],
+) {
+  const date = readRequiredText(formData, 'noteDate', 'Date');
+  if (!getAllowedClassDates(meetings).includes(date)) {
+    throw new Error(
+      'Choose a date that matches the selected class schedule.',
+    );
+  }
+  return new Date(`${date}T00:00:00.000Z`);
+}
+
 async function readUploadedFile(formData: FormData) {
   const file = formData.get('file');
 
@@ -74,8 +157,13 @@ export async function createNote(formData: FormData) {
   const semester = readRequiredText(formData, 'semester', 'Semester');
   const subjcode = readRequiredText(formData, 'subjcode', 'Subject code');
   const crsenumb = readRequiredText(formData, 'crsenumb', 'Course number');
-  const section = readOptionalText(formData, 'section');
-  const instructor = readOptionalText(formData, 'instructor');
+  const classOffering = await resolveOffering(
+    semester,
+    subjcode,
+    crsenumb,
+    readRequiredText(formData, 'section', 'Section'),
+  );
+  const noteDate = readClassNoteDate(formData, classOffering.meetings);
   const visibilityValue = readRequiredText(formData, 'visibility', 'Visibility');
   if (
     visibilityValue !== NoteVisibility.PUBLIC &&
@@ -119,6 +207,7 @@ export async function createNote(formData: FormData) {
     redirect('/auth/signin');
   }
 
+  const now = new Date();
   await prisma.noteData.create({
     data: {
       title,
@@ -126,8 +215,11 @@ export async function createNote(formData: FormData) {
       semester,
       subjcode,
       crsenumb,
-      section,
-      instructor,
+      section: classOffering.section,
+      instructor: classOffering.instructor,
+      noteDate,
+      createdAt: now,
+      updatedAt: now,
       visibility,
       textContent,
       imageUrl,
@@ -188,8 +280,20 @@ export async function updateNote(formData: FormData) {
   const semester = readRequiredText(formData, 'semester', 'Semester');
   const subjcode = readRequiredText(formData, 'subjcode', 'Subject code');
   const crsenumb = readRequiredText(formData, 'crsenumb', 'Course number');
-  const section = readOptionalText(formData, 'section');
-  const instructor = readOptionalText(formData, 'instructor');
+  const classOffering = await resolveOffering(
+    semester,
+    subjcode,
+    crsenumb,
+    readRequiredText(formData, 'section', 'Section'),
+  );
+  const noteDate = readClassNoteDate(formData, classOffering.meetings);
+  const visibilityValue = readRequiredText(formData, 'visibility', 'Visibility');
+  if (
+    visibilityValue !== NoteVisibility.PUBLIC &&
+    visibilityValue !== NoteVisibility.PRIVATE
+  ) {
+    throw new Error('Visibility must be public or private.');
+  }
   const textContent = readOptionalText(formData, 'textContent');
 
   const dbUser = await prisma.user.findUnique({
@@ -237,8 +341,11 @@ export async function updateNote(formData: FormData) {
       semester,
       subjcode,
       crsenumb,
-      section,
-      instructor,
+      section: classOffering.section,
+      instructor: classOffering.instructor,
+      noteDate,
+      updatedAt: new Date(),
+      visibility: visibilityValue,
       textContent,
       ...(attachment
         ? {
