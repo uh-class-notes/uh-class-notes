@@ -2,6 +2,7 @@ import { Col, Container, Row } from 'react-bootstrap';
 import NoteCard from '@/components/NoteCard';
 import NoteSearch from '@/components/NoteSearch';
 import Filter from '@/components/Filter';
+import { auth } from '@/lib/auth';
 import { getNoteImage } from '@/lib/noteImage';
 import { prisma } from '@/lib/prisma';
 import { NoteVisibility } from '@prisma/client';
@@ -71,6 +72,35 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
   });
   const authors = new Map(users.map((user) => [user.id, user.email]));
 
+  //Get current user and their votes
+  const session = await auth();
+  const currentUser = session?.user?.email
+    ? await prisma.user.findUnique({
+        where: { email: session.user.email },
+        select: { id: true },
+      })
+    : null;
+
+  const noteIds = notes.map((n) => n.id);
+
+  const voteCounts = await prisma.noteVote.groupBy({
+    by: ['noteId'],
+    where: { noteId: { in: noteIds } },
+    _count: { noteId: true },
+  });
+  const voteCountMap = new Map(
+    voteCounts.map((v) => [v.noteId, v._count.noteId]),
+  );
+
+  const userVotes = currentUser
+    ? await prisma.noteVote.findMany({
+        where: { userId: currentUser.id, noteId: { in: noteIds } },
+        select: { noteId: true },
+      })
+    : [];
+  const votedNoteIds = new Set(userVotes.map((v) => v.noteId));
+
+
   const hasFilters = Boolean(course || semester || professor);
 
   return (
@@ -126,6 +156,8 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
                         note.imageUrl,
                       )}
                       showActions={false}
+                      voteCount={voteCountMap.get(note.id) ?? 0}
+                      hasVoted={votedNoteIds.has(note.id)}
                     />
                   </Col>
                 ))}
