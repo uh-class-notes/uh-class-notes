@@ -1,0 +1,180 @@
+import Image from 'next/image';
+import { PencilSquare } from 'react-bootstrap-icons';
+import Link from 'next/link';
+import DeleteNoteButton from '@/components/DeleteNoteButton';
+import VoteButton from '@/components/VoteButton';
+
+type NoteCardProps = {
+  id: number;
+  title: string;
+  description: string;
+  author: string;
+  course: string;
+  semester: string;
+  section: string | null;
+  instructor: string | null;
+  noteDate: Date | null;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+  fileName: string | null;
+  visibility?: 'PUBLIC' | 'PRIVATE';
+  image?: string | null;
+  showActions?: boolean;
+  voteCount?: number;
+  hasVoted?: boolean;
+};
+
+function formatNoteDate(date: Date | null) {
+  if (!date) return 'Not recorded';
+
+  return new Intl.DateTimeFormat('en-US', {
+    month: '2-digit',
+    day: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+const NoteCard = ({
+  id,
+  title,
+  description,
+  author,
+  course,
+  semester,
+  section,
+  instructor,
+  noteDate,
+  createdAt,
+  updatedAt,
+  fileName,
+  visibility,
+  image,
+  showActions = true,
+  voteCount = 0,
+  hasVoted = false,
+}: NoteCardProps) => {
+  const wasEdited =
+    updatedAt !== null &&
+    (createdAt === null || updatedAt.getTime() > createdAt.getTime());
+  const fileType = fileName?.split('.').pop()?.toUpperCase() ?? 'FILE';
+
+  return (
+    <article className="card h-100 border-dark border-2 position-relative">
+      <div className="card-header bg-white border-0 pb-0">
+        <div className="d-flex justify-content-between align-items-center gap-2">
+          <div className="text-truncate">
+            <span className="fw-semibold">{course}</span>
+            <span className="ms-2">{semester}</span>
+          </div>
+          <span className="text-nowrap">{formatNoteDate(noteDate)}</span>
+        </div>
+      </div>
+      <h2 className="h5 px-3 pt-2 mb-0">{title}</h2>
+
+      {/* Thumbnail */}
+      <div
+        className="card-body border border-dark m-1 p-0"
+        style={{
+          height: '220px',
+          flex: '0 0 220px',
+          overflow: 'hidden',
+          backgroundColor: '#f8f9fa',
+        }}
+      >
+        <Link
+          href={`/notes/${id}`}
+          className="stretched-link text-dark text-decoration-none"
+          aria-label={`View ${title}`}
+        />
+
+        {image ? (
+          <Image
+            src={image}
+            alt={title}
+            className="card-img"
+            width={440}
+            height={220}
+            unoptimized
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'top',
+            }}
+          />
+        ) : (
+          <div
+            className="p-3"
+            style={{
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
+              fontSize: '14px',
+            }}
+          >
+            {fileName && (
+              <div>
+                <span className="badge text-bg-secondary mb-2">
+                  {fileType}
+                </span>
+              </div>
+            )}
+            <div>{description || 'No preview available'}</div>
+          </div>
+        )}
+      </div>
+
+      {/* Note information */}
+      <div className="card-footer bg-white border-0">
+        <div className="d-flex justify-content-between align-items-end">
+          <div>
+            {(section || instructor) && (
+              <div className="small">
+                {[section ? `Section ${section}` : null, instructor]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            )}
+            <div>{`By ${author}`}</div>
+            {visibility && (
+              <div className="text-muted">
+                {visibility === 'PUBLIC' ? 'Public' : 'Private'}
+              </div>
+            )}
+          </div>
+
+          {/* Edit and delete buttons */}
+          {showActions && (
+            <div
+              className="d-flex flex-column text-end position-relative"
+              style={{ zIndex: 2 }}
+            >
+              <Link href={`/notes/${id}/edit`}>
+                <PencilSquare />
+              </Link>
+
+              <DeleteNoteButton noteId={id} title={title} />
+            </div>
+          )}
+        </div>
+        <div className="small text-muted mt-2">
+          {createdAt
+            ? `Posted ${formatNoteDate(createdAt)}`
+            : 'Posted date unavailable'}
+          {wasEdited && updatedAt
+            ? ` · Edited ${formatNoteDate(updatedAt)}`
+            : ''}
+        </div>
+        <div style={{ position: 'relative', zIndex: 2 }}>
+          <VoteButton
+            noteId={id}
+            initialCount={voteCount}
+            initialVoted={hasVoted}
+          />
+        </div>
+      </div>
+    </article>
+  );
+};
+
+export default NoteCard;

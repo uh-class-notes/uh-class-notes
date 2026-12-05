@@ -1,39 +1,117 @@
-import { Col, Container, Row } from 'react-bootstrap';
+import { Col, Container, Row, Button } from 'react-bootstrap';
+import { Plus } from 'react-bootstrap-icons';
+import NoteCard from '@/components/NoteCard';
+import NoteSearch from '@/components/NoteSearch';
+import { prisma } from '@/lib/prisma';
+import { loggedInProtectedPage } from '@/lib/page-protection';
+import { getNoteImage } from '@/lib/noteImage';
+import { formatCourseNumber } from '@/lib/class-format';
 
-const YourNotesPage = () => (
-  <main className="py-5">
-    <Container fluid className="py-2">
-      <Row className="mb-5">
-        <Col xs={2} />
-        <Col xs={10} className="text-center">
+type YourNotesPageProps = {
+  searchParams: Promise<{ course?: string }>;
+};
+
+const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
+  const { course } = await searchParams;
+  // Get the logged-in user.
+  const user = await loggedInProtectedPage();
+
+  // Find the user in the database.
+  const dbUser = await prisma.user.findUniqueOrThrow({
+    where: {
+      email: user.email,
+    },
+  });
+
+  const courseFilter = course
+    ? {
+        OR: [
+          {
+            subjcode: {
+              contains: course.split(/\s+/)[0],
+              mode: 'insensitive' as const,
+            },
+            crsenumb: {
+              contains:
+                course.split(/\s+/)[1] ?? course.split(/\s+/)[0],
+              mode: 'insensitive' as const,
+            },
+          },
+          { subjcode: { contains: course, mode: 'insensitive' as const } },
+          { crsenumb: { contains: course, mode: 'insensitive' as const } },
+        ],
+      }
+    : {};
+
+  // Retrieve only the notes created by this user.
+  const notes = await prisma.noteData.findMany({
+    where: {
+      userId: dbUser.id,
+      ...courseFilter,
+    },
+    orderBy: {
+      id: 'desc',
+    },
+  });
+
+  return (
+    <Container fluid className="py-5">
+
+      <Row className="pt-4" id="blockbackground">
+        <Col className="mx-3">
           <h1>YOUR NOTES</h1>
+          <p>View all the notes you have created here</p>
         </Col>
       </Row>
-      <Row className="px-0 g-0">
-        <Col xs={2}>
-          <input
-            type="text"
-            placeholder="Search classes..."
-            className="form-control mb-4"
-          />
-          <h4 className="pt-2">Sort By:</h4>
-          <select className="form-control mb-4">
-            <option>Fall 2026</option>
-            <option>Spring 2026</option>
-            <option>Fall 2025</option>
-          </select>
-          <input
-            type="text"
-            placeholder="Search by professor..."
-            className="form-control mb-4"
-          />
-          <input type="checkbox" className="form-check-input mb-4" />
-          <label className="form-check-label">Bookmarked</label>
+      <Row className="p-3 mb-5" style={{ backgroundColor: 'rgb(224, 224, 224)' }}>
+        <Col md={8}>
+          <p className="form-label">Search for a class</p>
+          <NoteSearch />
         </Col>
-        <Col xs={10} className="text-left" />
+        <Col className="justify-content-end d-flex align-items-center">
+          <Button href="/create" variant="green">
+            Create <Plus size={20} className="mb-1" />
+          </Button>
+        </Col>
       </Row>
+
+      {notes.length === 0 ? (
+        <div className="text-center py-5">
+          <h4>You have not created any notes yet.</h4>
+          <p>Create your first note to get started.</p>
+        </div>
+      ) : (
+        <Row xs={1} md={2} lg={3} className="g-4">
+          {notes.map((note) => (
+            <Col key={note.id}>
+              <NoteCard
+                id={note.id}
+                title={note.title}
+                description={note.textContent ?? ''}
+                author={dbUser.email}
+                course={`${note.subjcode} ${formatCourseNumber(note.crsenumb)}`}
+                semester={note.semester}
+                section={note.section}
+                instructor={note.instructor}
+                noteDate={note.noteDate}
+                createdAt={note.createdAt}
+                updatedAt={note.updatedAt}
+                fileName={note.fileName}
+                visibility={note.visibility}
+                image={getNoteImage(
+                  note.fileData,
+                  note.fileMimeType,
+                  note.imageUrl,
+                )}
+                showActions={true}
+              />
+            </Col>
+          ))}
+        </Row>
+      )}
+
     </Container>
-  </main>
-);
+  );
+};
 
 export default YourNotesPage;
