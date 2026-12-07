@@ -2,6 +2,7 @@ import Image from 'next/image';
 import { PencilSquare } from 'react-bootstrap-icons';
 import Link from 'next/link';
 import DeleteNoteButton from '@/components/DeleteNoteButton';
+import VoteButton from '@/components/VoteButton';
 
 type NoteCardProps = {
   id: number;
@@ -19,6 +20,8 @@ type NoteCardProps = {
   visibility?: 'PUBLIC' | 'PRIVATE';
   image?: string | null;
   showActions?: boolean;
+  voteCount?: number;
+  hasVoted?: boolean;
 };
 
 function formatNoteDate(date: Date | null) {
@@ -48,6 +51,8 @@ const NoteCard = ({
   visibility,
   image,
   showActions = true,
+  voteCount = 0,
+  hasVoted = false,
 }: NoteCardProps) => {
   const wasEdited =
     updatedAt !== null &&
@@ -159,6 +164,13 @@ const NoteCard = ({
           {wasEdited && updatedAt
             ? ` · Edited ${formatNoteDate(updatedAt)}`
             : ''}
+        </div>
+        <div style={{ position: 'relative', zIndex: 2 }}>
+          <VoteButton
+            noteId={id}
+            initialCount={voteCount}
+            initialVoted={hasVoted}
+          />
         </div>
       </div>
     </article>
