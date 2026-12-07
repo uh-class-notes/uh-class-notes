@@ -15,6 +15,9 @@ const NoteFilters = ({ semesters }: NoteFiltersProps) => {
   const [professor, setProfessor] = useState(
     searchParams.get('professor') ?? '',
   );
+  const [bookmarked, setBookmarked] = useState(
+    searchParams.get('bookmarked') === 'true',
+  );
 
   // Declared before any effect/function that references it.
   const updateParam = (key: string, value: string) => {
@@ -39,6 +42,11 @@ const NoteFilters = ({ semesters }: NoteFiltersProps) => {
   const handleSemesterChange = (value: string) => {
     setSemester(value);
     updateParam('semester', value);
+  };
+
+  const handleBookmarkedChange = (checked: boolean) => {
+    setBookmarked(checked);
+    updateParam('bookmarked', checked ? 'true' : '');
   };
 
   return (
@@ -66,14 +74,18 @@ const NoteFilters = ({ semesters }: NoteFiltersProps) => {
         onChange={(e) => setProfessor(e.target.value)}
       />
 
-      <input
-        type="checkbox"
-        className="form-check-input mb-4"
-        id="bookmarked"
-      />
-      <label className="form-check-label" htmlFor="bookmarked">
-        Bookmarked
-      </label>
+      <div className="form-check mb-4">
+        <input
+          type="checkbox"
+          className="form-check-input"
+          id="bookmarked"
+          checked={bookmarked}
+          onChange={(e) => handleBookmarkedChange(e.target.checked)}
+        />
+        <label className="form-check-label" htmlFor="bookmarked">
+          Bookmarked
+        </label>
+      </div>
     </>
   );
 };

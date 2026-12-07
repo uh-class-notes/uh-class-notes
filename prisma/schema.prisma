@@ -30,6 +30,7 @@ model User {
   savedClasses SavedClass[]
   notes        NoteData[]
   noteVotes    NoteVote[]
+  noteBookmarks NoteBookmark[]
 }
 
 model Offering {
@@ -114,6 +115,7 @@ model NoteData {
   textContent  String?
   user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   votes        NoteVote[]
+  bookmarks NoteBookmark[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])
@@ -128,4 +130,17 @@ model NoteVote {
 
   @@unique([userId, noteId])
   @@index([noteId])
+}
+
+model NoteBookmark {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  noteId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note      NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId])
+  @@index([userId])
 }
