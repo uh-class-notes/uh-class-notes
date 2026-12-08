@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Col, Container, Row } from 'react-bootstrap';
 import NoteCard from '@/components/NoteCard';
 import NoteSearch from '@/components/NoteSearch';
@@ -8,7 +9,12 @@ import { prisma } from '@/lib/prisma';
 import { NoteVisibility, Role } from '@prisma/client';
 import { formatCourseNumber } from '@/lib/class-format';
 import {
+  getNoteClassFilterValue,
+  parseNoteClassFilters,
+} from '@/lib/noteClassFilters';
+import {
   buildNoteFilterWhere,
+  getRegisteredClassSections,
   getNoteFilterOptions,
 } from '@/lib/noteFilters';
 
@@ -22,6 +28,8 @@ type NotesPageProps = {
     section?: string;
     professor?: string;
     bookmarked?: string;
+    classes?: string | string[];
+    hiddenClasses?: string | string[];
   }>;
 };
 
@@ -35,8 +43,25 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
     section,
     professor,
     bookmarked,
+    classes,
+    hiddenClasses,
   } = await searchParams;
   const showBookmarkedOnly = bookmarked === 'true';
+  const addedClasses = parseNoteClassFilters(
+    classes === undefined ? [] : Array.isArray(classes) ? classes : [classes],
+  );
+  const hiddenClassValues = new Set(
+    parseNoteClassFilters(
+      hiddenClasses === undefined
+        ? []
+        : Array.isArray(hiddenClasses)
+          ? hiddenClasses
+          : [hiddenClasses],
+    ).map(getNoteClassFilterValue),
+  );
+  const selectedClasses = addedClasses.filter(
+    (noteClass) => !hiddenClassValues.has(getNoteClassFilterValue(noteClass)),
+  );
 
   // Course filter
   const courseFilter = course
@@ -48,8 +73,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
               mode: 'insensitive' as const,
             },
             crsenumb: {
-              contains:
-                course.split(/\s+/)[1] ?? course.split(/\s+/)[0],
+              contains: course.split(/\s+/)[1] ?? course.split(/\s+/)[0],
               mode: 'insensitive' as const,
             },
           },
@@ -71,7 +95,21 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
   const professorFilter = professor
     ? { instructor: { contains: professor, mode: 'insensitive' as const } }
     : {};
-  
+
+  const selectedClassFilter =
+    selectedClasses.length > 0
+      ? {
+          OR: selectedClasses.map(
+            ({ year, semester, subjcode, crsenumb, section }) => ({
+              semester: `${semester} ${year}`,
+              subjcode,
+              crsenumb,
+              section,
+            }),
+          ),
+        }
+      : {};
+
   //Get current user and their votes
   const session = await auth();
   const currentUser = session?.user?.email
@@ -81,27 +119,34 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
       })
     : null;
   const isAdmin = currentUser?.role === Role.ADMIN;
-  const visibilityFilter = isAdmin
-    ? {}
-    : { visibility: NoteVisibility.PUBLIC };
-  const filterOptions = await getNoteFilterOptions(visibilityFilter);
+  const visibilityFilter = isAdmin ? {} : { visibility: NoteVisibility.PUBLIC };
+  const [filterOptions, registeredClassSections] = await Promise.all([
+    getNoteFilterOptions(visibilityFilter),
+    getRegisteredClassSections(),
+  ]);
+  const classFilterOptions = { ...filterOptions, registeredClassSections };
   //Filter for bookmarked notes
   const bookmarkFilter =
     showBookmarkedOnly && currentUser
       ? { bookmarks: { some: { userId: currentUser.id } } }
       : {};
-  
-  const noResults = showBookmarkedOnly && !currentUser;
+
+  const noResults =
+    (showBookmarkedOnly && !currentUser) ||
+    (addedClasses.length > 0 && selectedClasses.length === 0);
   // Fetch notes based on filters
   const notes = noResults
     ? []
     : await prisma.noteData.findMany({
         where: {
           ...(isAdmin ? {} : { visibility: NoteVisibility.PUBLIC }),
-          ...courseFilter,
-          ...noteFilterWhere,
-          ...professorFilter,
-          ...bookmarkFilter,
+          AND: [
+            courseFilter,
+            noteFilterWhere,
+            selectedClassFilter,
+            professorFilter,
+            bookmarkFilter,
+          ],
         },
         orderBy: { id: 'desc' },
       });
@@ -132,15 +177,22 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
 
   const userBookmarks = currentUser
     ? await prisma.noteBookmark.findMany({
-      where: { userId: currentUser.id, noteId: { in: noteIds } },
-      select: { noteId: true },
-    })
-  : [];
+        where: { userId: currentUser.id, noteId: { in: noteIds } },
+        select: { noteId: true },
+      })
+    : [];
 
   const bookmarkedNoteIds = new Set(userBookmarks.map((b) => b.noteId));
 
   const hasFilters = Boolean(
-    course || year || semester || subjcode || crsenumb || section || professor,
+    course ||
+    year ||
+    semester ||
+    subjcode ||
+    crsenumb ||
+    section ||
+    professor ||
+    selectedClasses.length > 0,
   );
 
   return (
@@ -167,16 +219,27 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
 
         <Row className="px-0 g-0">
           <Col xs={2}>
-            <Filter options={filterOptions} showExtras />
+            <Filter options={classFilterOptions} showExtras classSelection />
           </Col>
 
           <Col xs={10} className="px-4">
             {notes.length === 0 ? (
-              <p className="text-center">
-                {hasFilters
-                  ? 'No notes match your filters.'
-                  : 'No notes available.'}
-              </p>
+              <div className="text-center">
+                <p>
+                  {addedClasses.length > 0 && selectedClasses.length === 0
+                    ? 'Select at least one class to display notes.'
+                    : selectedClasses.length > 0
+                      ? 'No notes found for the selected class(es).'
+                      : hasFilters
+                        ? 'No notes match your filters.'
+                        : 'No notes available.'}
+                </p>
+                {(hasFilters || showBookmarkedOnly || addedClasses.length > 0) && (
+                  <Link href="/notes" className="btn btn-primary">
+                    Back to all notes
+                  </Link>
+                )}
+              </div>
             ) : (
               <Row xs={1} md={2} lg={3} className="g-4">
                 {notes.map((note) => (

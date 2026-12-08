@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { formatSemesterName } from '@/lib/class-format';
 
 export type NoteFilterOptions = {
   years: string[];
@@ -7,6 +8,21 @@ export type NoteFilterOptions = {
   subjcodes: string[];
   courses: { subjcode: string; crsenumb: string }[];
   sections: { subjcode: string; crsenumb: string; section: string }[];
+  registeredClassSections?: {
+    year: string;
+    semester: string;
+    subjcode: string;
+    crsenumb: string;
+    section: string;
+  }[];
+};
+
+export type RegisteredClassSection = {
+  year: string;
+  semester: string;
+  subjcode: string;
+  crsenumb: string;
+  section: string;
 };
 
 export type NoteFilterValues = {
@@ -48,20 +64,17 @@ export async function getNoteFilterOptions(
     if (year) years.add(year);
 
     subjcodes.add(row.subjcode);
-    courses.set(
-      JSON.stringify([row.subjcode, row.crsenumb]),
-      { subjcode: row.subjcode, crsenumb: row.crsenumb },
-    );
+    courses.set(JSON.stringify([row.subjcode, row.crsenumb]), {
+      subjcode: row.subjcode,
+      crsenumb: row.crsenumb,
+    });
 
     if (row.section) {
-      sections.set(
-        JSON.stringify([row.subjcode, row.crsenumb, row.section]),
-        {
-          subjcode: row.subjcode,
-          crsenumb: row.crsenumb,
-          section: row.section,
-        },
-      );
+      sections.set(JSON.stringify([row.subjcode, row.crsenumb, row.section]), {
+        subjcode: row.subjcode,
+        crsenumb: row.crsenumb,
+        section: row.section,
+      });
     }
   }
 
@@ -84,6 +97,48 @@ export async function getNoteFilterOptions(
         a.section.localeCompare(b.section, undefined, { numeric: true }),
     ),
   };
+}
+
+export async function getRegisteredClassSections(): Promise<
+  RegisteredClassSection[]
+> {
+  const rows = await prisma.offering.findMany({
+    select: {
+      seqnumb: true,
+      term: { select: { year: true, semester: true } },
+      course: { select: { subjcode: true, crsenumb: true } },
+    },
+  });
+  const classSections = new Map<string, RegisteredClassSection>();
+
+  for (const row of rows) {
+    const classSection = {
+      year: String(row.term.year),
+      semester: formatSemesterName(row.term.semester),
+      subjcode: row.course.subjcode,
+      crsenumb: row.course.crsenumb,
+      section: row.seqnumb,
+    };
+    classSections.set(
+      JSON.stringify([
+        classSection.year,
+        classSection.semester,
+        classSection.subjcode,
+        classSection.crsenumb,
+        classSection.section,
+      ]),
+      classSection,
+    );
+  }
+
+  return [...classSections.values()].sort(
+    (a, b) =>
+      b.year.localeCompare(a.year) ||
+      a.semester.localeCompare(b.semester) ||
+      a.subjcode.localeCompare(b.subjcode) ||
+      a.crsenumb.localeCompare(b.crsenumb, undefined, { numeric: true }) ||
+      a.section.localeCompare(b.section, undefined, { numeric: true }),
+  );
 }
 
 export function buildNoteFilterWhere(

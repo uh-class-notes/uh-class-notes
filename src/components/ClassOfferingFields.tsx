@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Col, Form, Row } from 'react-bootstrap';
-import { formatCourseNumber } from '@/lib/class-format';
+import { formatCourseNumber, formatSemesterName } from '@/lib/class-format';
 import {
   getAllowedClassDates,
   type ClassMeetingSchedule,
@@ -46,13 +46,6 @@ function uniqueSorted(values: string[]) {
   return Array.from(new Set(values)).sort((a, b) => a.localeCompare(b));
 }
 
-function semesterName(code: string) {
-  if (code === '10') return 'Fall';
-  if (code === '20') return 'Spring';
-  if (code === '30') return 'Summer';
-  return `Term ${code}`;
-}
-
 function courseChoiceKey(choice: Omit<CourseChoice, 'key'>) {
   return `${choice.termCode}|${choice.subjcode}|${choice.crsenumb}`;
 }
@@ -70,16 +63,12 @@ function courseChoiceTermLabel(
       )
       .map((item) => item.termCode),
   );
-  const termLabel =
-    termCodes.length > 1 ? `, term ${choice.termCode}` : '';
+  const termLabel = termCodes.length > 1 ? `, term ${choice.termCode}` : '';
 
-  return `${semesterName(choice.semesterCode)} ${choice.year}${termLabel}`;
+  return `${formatSemesterName(choice.semesterCode)} ${choice.year}${termLabel}`;
 }
 
-function courseChoiceLabel(
-  choice: CourseChoice,
-  classOptions: ClassOption[],
-) {
+function courseChoiceLabel(choice: CourseChoice, classOptions: ClassOption[]) {
   return `${choice.subjcode} ${formatCourseNumber(choice.crsenumb)} - ${choice.courseName} (${courseChoiceTermLabel(choice, classOptions)})`;
 }
 
@@ -90,15 +79,15 @@ function findInitialOffering(
   if (!initial) return null;
 
   const isMatchingCourse = (item: ClassOption) =>
-    `${semesterName(item.semesterCode)} ${item.year}` === initial.semester &&
+    `${formatSemesterName(item.semesterCode)} ${item.year}` ===
+      initial.semester &&
     item.subjcode === initial.subjcode &&
     item.crsenumb === initial.crsenumb;
 
   return (
     classOptions.find(
       (item) =>
-        isMatchingCourse(item) &&
-        item.seqnumb === (initial.section ?? ''),
+        isMatchingCourse(item) && item.seqnumb === (initial.section ?? ''),
     ) ??
     classOptions.find(isMatchingCourse) ??
     null
@@ -131,12 +120,12 @@ const ClassOfferingFields = ({
     ),
   );
   const initialCourseChoice = initialOffering
-    ? courseChoices.find(
+    ? (courseChoices.find(
         (choice) =>
           choice.termCode === initialOffering.termCode &&
           choice.subjcode === initialOffering.subjcode &&
           choice.crsenumb === initialOffering.crsenumb,
-      ) ?? null
+      ) ?? null)
     : null;
   const [year, setYear] = useState(
     initialOffering ? String(initialOffering.year) : '',
@@ -144,9 +133,7 @@ const ClassOfferingFields = ({
   const [semesterCode, setSemesterCode] = useState(
     initialOffering?.semesterCode ?? '',
   );
-  const [termCode, setTermCode] = useState(
-    initialOffering?.termCode ?? '',
-  );
+  const [termCode, setTermCode] = useState(initialOffering?.termCode ?? '');
   const [courseSearch, setCourseSearch] = useState(
     initialCourseChoice
       ? courseChoiceLabel(initialCourseChoice, classOptions)
@@ -156,12 +143,8 @@ const ClassOfferingFields = ({
     initialCourseChoice?.key ?? '',
   );
   const [showCourseResults, setShowCourseResults] = useState(false);
-  const [subjcode, setSubjcode] = useState(
-    initialOffering?.subjcode ?? '',
-  );
-  const [crsenumb, setCrsenumb] = useState(
-    initialOffering?.crsenumb ?? '',
-  );
+  const [subjcode, setSubjcode] = useState(initialOffering?.subjcode ?? '');
+  const [crsenumb, setCrsenumb] = useState(initialOffering?.crsenumb ?? '');
   const [section, setSection] = useState(
     initialOffering && initial?.section === initialOffering.seqnumb
       ? initialOffering.seqnumb
@@ -176,9 +159,7 @@ const ClassOfferingFields = ({
       .map((item) => item.semesterCode),
   );
   const termOptions = classOptions.filter(
-    (item) =>
-      String(item.year) === year &&
-      item.semesterCode === semesterCode,
+    (item) => String(item.year) === year && item.semesterCode === semesterCode,
   );
   const termCodes = uniqueSorted(termOptions.map((item) => item.termCode));
   const selectedTermCode = termCode || termCodes[0] || '';
@@ -192,9 +173,7 @@ const ClassOfferingFields = ({
       .map((item) => item.crsenumb),
   );
   const matchingSections = catalog.filter(
-    (item) =>
-      item.subjcode === subjcode &&
-      item.crsenumb === crsenumb,
+    (item) => item.subjcode === subjcode && item.crsenumb === crsenumb,
   );
   const selectedSection =
     matchingSections.find((item) => item.seqnumb === section) ?? null;
@@ -204,23 +183,24 @@ const ClassOfferingFields = ({
   const selectedNoteDate = allowedDates.includes(noteDate) ? noteDate : '';
   const instructor = selectedSection?.lastName ?? '';
   const searchTerms = courseSearch.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  const matchingCourseChoices = searchTerms.length > 0
-    ? courseChoices
-        .filter((choice) => {
-          const searchText = [
-            choice.subjcode,
-            formatCourseNumber(choice.crsenumb),
-            choice.courseName,
-            courseChoiceTermLabel(choice, classOptions),
-            String(choice.year),
-            choice.termCode,
-          ]
-            .join(' ')
-            .toLowerCase();
-          return searchTerms.every((term) => searchText.includes(term));
-        })
-        .slice(0, 8)
-    : [];
+  const matchingCourseChoices =
+    searchTerms.length > 0
+      ? courseChoices
+          .filter((choice) => {
+            const searchText = [
+              choice.subjcode,
+              formatCourseNumber(choice.crsenumb),
+              choice.courseName,
+              courseChoiceTermLabel(choice, classOptions),
+              String(choice.year),
+              choice.termCode,
+            ]
+              .join(' ')
+              .toLowerCase();
+            return searchTerms.every((term) => searchText.includes(term));
+          })
+          .slice(0, 8)
+      : [];
 
   const clearCourseSearch = () => {
     setCourseSearch('');
@@ -263,7 +243,8 @@ const ClassOfferingFields = ({
           autoComplete="off"
         />
         <Form.Text className="text-muted">
-          Search across all terms. Choosing a result selects its term and course.
+          Search across all terms. Choosing a result selects its term and
+          course.
         </Form.Text>
         {showCourseResults && !selectedCourseKey && courseSearch.trim() && (
           <div className="list-group mt-2">
@@ -276,7 +257,8 @@ const ClassOfferingFields = ({
                   onClick={() => selectCourse(choice)}
                 >
                   <span className="d-block fw-semibold">
-                    {choice.subjcode} {formatCourseNumber(choice.crsenumb)} - {choice.courseName}
+                    {choice.subjcode} {formatCourseNumber(choice.crsenumb)} -{' '}
+                    {choice.courseName}
                   </span>
                   <span className="d-block small text-muted">
                     {courseChoiceTermLabel(choice, classOptions)}
@@ -312,7 +294,9 @@ const ClassOfferingFields = ({
             >
               <option value="">Select year</option>
               {years.map((value) => (
-                <option key={value} value={value}>{value}</option>
+                <option key={value} value={value}>
+                  {value}
+                </option>
               ))}
             </Form.Select>
           </Form.Group>
@@ -336,7 +320,7 @@ const ClassOfferingFields = ({
               <option value="">Select semester</option>
               {semesters.map((value) => (
                 <option key={value} value={value}>
-                  {semesterName(value)} {year}
+                  {formatSemesterName(value)} {year}
                 </option>
               ))}
             </Form.Select>
@@ -345,7 +329,7 @@ const ClassOfferingFields = ({
               name="semester"
               value={
                 semesterCode && year
-                  ? `${semesterName(semesterCode)} ${year}`
+                  ? `${formatSemesterName(semesterCode)} ${year}`
                   : ''
               }
             />
@@ -367,7 +351,9 @@ const ClassOfferingFields = ({
             }}
           >
             {termCodes.map((value) => (
-              <option key={value} value={value}>{value}</option>
+              <option key={value} value={value}>
+                {value}
+              </option>
             ))}
           </Form.Select>
         </Form.Group>
@@ -391,7 +377,9 @@ const ClassOfferingFields = ({
             >
               <option value="">Select subject</option>
               {subjectCodes.map((value) => (
-                <option key={value} value={value}>{value}</option>
+                <option key={value} value={value}>
+                  {value}
+                </option>
               ))}
             </Form.Select>
           </Form.Group>
@@ -430,11 +418,13 @@ const ClassOfferingFields = ({
               required
             >
               <option value="">Select section</option>
-              {uniqueSorted(
-                matchingSections.map((item) => item.seqnumb),
-              ).map((value) => (
-                <option key={value} value={value}>{value}</option>
-              ))}
+              {uniqueSorted(matchingSections.map((item) => item.seqnumb)).map(
+                (value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ),
+              )}
             </Form.Select>
           </Form.Group>
         </Col>
