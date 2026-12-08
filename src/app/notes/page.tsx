@@ -7,18 +7,35 @@ import { getNoteImage } from '@/lib/noteImage';
 import { prisma } from '@/lib/prisma';
 import { NoteVisibility, Role } from '@prisma/client';
 import { formatCourseNumber } from '@/lib/class-format';
+import {
+  buildNoteFilterWhere,
+  getNoteFilterOptions,
+} from '@/lib/noteFilters';
 
 type NotesPageProps = {
   searchParams: Promise<{
     course?: string;
+    year?: string;
     semester?: string;
+    subjcode?: string;
+    crsenumb?: string;
+    section?: string;
     professor?: string;
     bookmarked?: string;
   }>;
 };
 
 const NotesPage = async ({ searchParams }: NotesPageProps) => {
-  const { course, semester, professor, bookmarked } = await searchParams;
+  const {
+    course,
+    year,
+    semester,
+    subjcode,
+    crsenumb,
+    section,
+    professor,
+    bookmarked,
+  } = await searchParams;
   const showBookmarkedOnly = bookmarked === 'true';
 
   // Course filter
@@ -42,8 +59,13 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
       }
     : {};
 
-  // Semester filter (exact match)
-  const semesterFilter = semester ? { semester } : {};
+  const noteFilterWhere = buildNoteFilterWhere({
+    year: year ?? '',
+    semester: semester ?? '',
+    subjcode: subjcode ?? '',
+    crsenumb: crsenumb ?? '',
+    section: section ?? '',
+  });
 
   // Professor filter (case-insensitive substring)
   const professorFilter = professor
@@ -59,6 +81,10 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
       })
     : null;
   const isAdmin = currentUser?.role === Role.ADMIN;
+  const visibilityFilter = isAdmin
+    ? {}
+    : { visibility: NoteVisibility.PUBLIC };
+  const filterOptions = await getNoteFilterOptions(visibilityFilter);
   //Filter for bookmarked notes
   const bookmarkFilter =
     showBookmarkedOnly && currentUser
@@ -73,21 +99,12 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
         where: {
           ...(isAdmin ? {} : { visibility: NoteVisibility.PUBLIC }),
           ...courseFilter,
-          ...semesterFilter,
+          ...noteFilterWhere,
           ...professorFilter,
           ...bookmarkFilter,
         },
         orderBy: { id: 'desc' },
       });
-
-  // Distinct semesters for the dropdown, newest first.
-  const distinctSemesters = await prisma.noteData.findMany({
-    where: isAdmin ? {} : { visibility: NoteVisibility.PUBLIC },
-    distinct: ['semester'],
-    select: { semester: true },
-    orderBy: { semester: 'desc' },
-  });
-  const semesters = distinctSemesters.map((s) => s.semester);
 
   const users = await prisma.user.findMany({
     select: { id: true, email: true },
@@ -122,7 +139,9 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
 
   const bookmarkedNoteIds = new Set(userBookmarks.map((b) => b.noteId));
 
-  const hasFilters = Boolean(course || semester || professor);
+  const hasFilters = Boolean(
+    course || year || semester || subjcode || crsenumb || section || professor,
+  );
 
   return (
     <main className="py-4">
@@ -148,7 +167,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
 
         <Row className="px-0 g-0">
           <Col xs={2}>
-            <Filter semesters={semesters} />
+            <Filter options={filterOptions} showExtras />
           </Col>
 
           <Col xs={10} className="px-4">
