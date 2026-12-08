@@ -21,6 +21,7 @@ type NoteCardProps = {
   visibility?: 'PUBLIC' | 'PRIVATE';
   image?: string | null;
   showActions?: boolean;
+  showDeleteAction?: boolean;
   voteCount?: number;
   hasVoted?: boolean;
   bookmarked?: boolean;
@@ -54,6 +55,7 @@ const NoteCard = ({
   visibility,
   image,
   showActions = true,
+  showDeleteAction = false,
   voteCount = 0,
   hasVoted = false,
   bookmarked = false,
@@ -75,7 +77,27 @@ const NoteCard = ({
           <span className="text-nowrap">{formatNoteDate(noteDate)}</span>
         </div>
       </div>
-      <h2 className="h5 px-3 pt-2 mb-0">{title}</h2>
+      <div className="d-flex align-items-center justify-content-between gap-2 px-3 pt-2">
+        <h2
+          className="h5 mb-0"
+          style={{ minWidth: 0, overflowWrap: 'anywhere' }}
+        >
+          {title}
+        </h2>
+        <div
+          className="d-flex align-items-center gap-2 flex-shrink-0 position-relative"
+          style={{ zIndex: 2 }}
+        >
+          {showBookmark && (
+            <BookMark noteId={id} initialBookmarked={bookmarked} />
+          )}
+          <VoteButton
+            noteId={id}
+            initialCount={voteCount}
+            initialVoted={hasVoted}
+          />
+        </div>
+      </div>
 
       {/* Thumbnail */}
       <div
@@ -149,38 +171,39 @@ const NoteCard = ({
           </div>
 
           {/* Edit and delete buttons */}
-          {showActions && (
+          {(showActions || showDeleteAction) && (
             <div
               className="d-flex flex-column text-end position-relative"
               style={{ zIndex: 2 }}
             >
-              <Link href={`/notes/${id}/edit`}>
-                <PencilSquare />
-              </Link>
+              {showActions && (
+                <Link href={`/notes/${id}/edit`}>
+                  <PencilSquare />
+                </Link>
+              )}
 
               <DeleteNoteButton noteId={id} title={title} />
             </div>
           )}
         </div>
-        <div className="small text-muted mt-2">
-          {createdAt
-            ? `Posted ${formatNoteDate(createdAt)}`
-            : 'Posted date unavailable'}
-          {wasEdited && updatedAt
-            ? ` · Edited ${formatNoteDate(updatedAt)}`
-            : ''}
-        </div>
-        {showBookmark && (
-          <div style={{ position: 'relative', zIndex: 2 }}>
-            <BookMark noteId={id} initialBookmarked={bookmarked} />
+        <div className="d-flex justify-content-between align-items-center gap-2 mt-2">
+          <div className="small text-muted">
+            {createdAt
+              ? `Posted ${formatNoteDate(createdAt)}`
+              : 'Posted date unavailable'}
+            {wasEdited && updatedAt
+              ? ` · Edited ${formatNoteDate(updatedAt)}`
+              : ''}
           </div>
-        )}
-        <div style={{ position: 'relative', zIndex: 2 }}>
-          <VoteButton
-            noteId={id}
-            initialCount={voteCount}
-            initialVoted={hasVoted}
-          />
+          <div className="position-relative" style={{ zIndex: 2 }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-link text-decoration-none p-0 text-muted"
+              aria-label={`Report ${title}`}
+            >
+              Report
+            </button>
+          </div>
         </div>
       </div>
     </article>
