@@ -13,11 +13,13 @@ type NotesPageProps = {
     course?: string;
     semester?: string;
     professor?: string;
+    bookmarked?: string;
   }>;
 };
 
 const NotesPage = async ({ searchParams }: NotesPageProps) => {
-  const { course, semester, professor } = await searchParams;
+  const { course, semester, professor, bookmarked } = await searchParams;
+  const showBookmarkedOnly = bookmarked === 'true';
 
   // Course filter
   const courseFilter = course
@@ -47,16 +49,35 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
   const professorFilter = professor
     ? { instructor: { contains: professor, mode: 'insensitive' as const } }
     : {};
-
-  const notes = await prisma.noteData.findMany({
-    where: {
-      visibility: NoteVisibility.PUBLIC,
-      ...courseFilter,
-      ...semesterFilter,
-      ...professorFilter,
-    },
-    orderBy: { id: 'desc' },
-  });
+  
+  //Get current user and their votes
+  const session = await auth();
+  const currentUser = session?.user?.email
+    ? await prisma.user.findUnique({
+        where: { email: session.user.email },
+        select: { id: true },
+      })
+    : null;
+  //Filter for bookmarked notes
+  const bookmarkFilter =
+    showBookmarkedOnly && currentUser
+      ? { bookmarks: { some: { userId: currentUser.id } } }
+      : {};
+  
+  const noResults = showBookmarkedOnly && !currentUser;
+  // Fetch notes based on filters
+  const notes = noResults
+    ? []
+    : await prisma.noteData.findMany({
+        where: {
+          visibility: NoteVisibility.PUBLIC,
+          ...courseFilter,
+          ...semesterFilter,
+          ...professorFilter,
+          ...bookmarkFilter,
+        },
+        orderBy: { id: 'desc' },
+      });
 
   // Distinct semesters for the dropdown, newest first.
   const distinctSemesters = await prisma.noteData.findMany({
@@ -71,15 +92,6 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
     select: { id: true, email: true },
   });
   const authors = new Map(users.map((user) => [user.id, user.email]));
-
-  //Get current user and their votes
-  const session = await auth();
-  const currentUser = session?.user?.email
-    ? await prisma.user.findUnique({
-        where: { email: session.user.email },
-        select: { id: true },
-      })
-    : null;
 
   const noteIds = notes.map((n) => n.id);
 
@@ -100,6 +112,14 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
     : [];
   const votedNoteIds = new Set(userVotes.map((v) => v.noteId));
 
+  const userBookmarks = currentUser
+    ? await prisma.noteBookmark.findMany({
+      where: { userId: currentUser.id, noteId: { in: noteIds } },
+      select: { noteId: true },
+    })
+  : [];
+
+  const bookmarkedNoteIds = new Set(userBookmarks.map((b) => b.noteId));
 
   const hasFilters = Boolean(course || semester || professor);
 
@@ -158,6 +178,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
                       showActions={false}
                       voteCount={voteCountMap.get(note.id) ?? 0}
                       hasVoted={votedNoteIds.has(note.id)}
+                      bookmarked={bookmarkedNoteIds.has(note.id)}
                     />
                   </Col>
                 ))}

@@ -3,6 +3,7 @@ import { PencilSquare } from 'react-bootstrap-icons';
 import Link from 'next/link';
 import DeleteNoteButton from '@/components/DeleteNoteButton';
 import VoteButton from '@/components/VoteButton';
+import BookMark from '@/components/BookMark';
 
 type NoteCardProps = {
   id: number;
@@ -22,6 +23,8 @@ type NoteCardProps = {
   showActions?: boolean;
   voteCount?: number;
   hasVoted?: boolean;
+  bookmarked?: boolean;
+  showBookmark?: boolean;
 };
 
 function formatNoteDate(date: Date | null) {
@@ -53,6 +56,8 @@ const NoteCard = ({
   showActions = true,
   voteCount = 0,
   hasVoted = false,
+  bookmarked = false,
+  showBookmark = true,
 }: NoteCardProps) => {
   const wasEdited =
     updatedAt !== null &&
@@ -165,6 +170,11 @@ const NoteCard = ({
             ? ` · Edited ${formatNoteDate(updatedAt)}`
             : ''}
         </div>
+        {showBookmark && (
+          <div style={{ position: 'relative', zIndex: 2 }}>
+            <BookMark noteId={id} initialBookmarked={bookmarked} />
+          </div>
+        )}
         <div style={{ position: 'relative', zIndex: 2 }}>
           <VoteButton
             noteId={id}
