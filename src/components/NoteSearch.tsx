@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -7,20 +7,25 @@ const NoteSearch = () => {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [query, setQuery] = useState(searchParams.get('course') ?? '');
+  const currentCourse = searchParams.get('course') ?? '';
+  const [query, setQuery] = useState(currentCourse);
 
   useEffect(() => {
+    const normalizedQuery = query.trim();
+    if (normalizedQuery === currentCourse) return;
+
     const timeout = setTimeout(() => {
       const params = new URLSearchParams(searchParams.toString());
-      if (query.trim()) {
-        params.set('course', query.trim());
+      if (normalizedQuery) {
+        params.set('course', normalizedQuery);
       } else {
         params.delete('course');
       }
-      router.replace(`${pathname}?${params.toString()}`);
+      const nextQuery = params.toString();
+      router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname);
     }, 300);
     return () => clearTimeout(timeout);
-  }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentCourse, pathname, query, router, searchParams]);
 
   return (
     <input
