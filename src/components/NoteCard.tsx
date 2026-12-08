@@ -186,6 +186,15 @@ const NoteCard = ({
             initialVoted={hasVoted}
           />
         </div>
+        <div style={{ position: 'relative', zIndex: 2 }}>
+          <button
+            type="button"
+            className="btn btn-sm btn-link text-decoration-none p-0 text-muted"
+            aria-label={`Report ${title}`}
+          >
+            Report
+          </button>
+        </div>
       </div>
     </article>
   );
