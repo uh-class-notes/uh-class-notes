@@ -9,6 +9,7 @@ import RatingCard from '@/components/RatingCard';
 interface UserRecord {
 	id: number;
 	email: string;
+	voteCount: number;
 }
 
 const Account = () => {
@@ -39,6 +40,9 @@ const Account = () => {
 	if (status === 'loading') return <p>Loading…</p>;
 
 	const currentUser = session?.user?.email;
+	const currentUserRecord = users.find((u) => u.email === currentUser);
+  const currentUserVotes = currentUserRecord?.voteCount ?? 0;
+
 	return (
 		<main className="py-4" style={{backgroundColor: 'rgb(245, 245, 245)'}}>
 			<Container fluid className="mb-5">
@@ -47,7 +51,7 @@ const Account = () => {
 						<h3>{currentUser}</h3>
 					</Col>
 					<Col>
-						<p>Rating:</p>
+						<p>Rating: {loadingUsers ? '…' : currentUserVotes}</p>
 						<p>Notes Posted:</p>
 					</Col>
 					<Col>
@@ -75,8 +79,13 @@ const Account = () => {
 						{error && <p style={{color: 'red'}}>Error: {error}</p>}
 						{!loadingUsers && !error && (
 							<>
-								{users.map((user) => (
-									<RatingCard key={user.id} email={user.email} />
+								{users.map((user, i) => (
+  								<RatingCard
+    								key={user.id}
+    								email={user.email}
+    								voteCount={user.voteCount}
+										rank={i + 1}
+  								/>
 								))}
 							</>
 						)}
