@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { NoteVisibility } from '@prisma/client';
+import { NoteVisibility, Role } from '@prisma/client';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
 import {
@@ -243,6 +243,7 @@ export async function deleteNote(noteId: number) {
     },
     select: {
       id: true,
+      role: true,
     },
   });
 
@@ -251,10 +252,10 @@ export async function deleteNote(noteId: number) {
   }
 
   const result = await prisma.noteData.deleteMany({
-    where: {
-      id: noteId,
-      userId: dbUser.id,
-    },
+    where:
+      dbUser.role === Role.ADMIN
+        ? { id: noteId }
+        : { id: noteId, userId: dbUser.id },
   });
 
   if (result.count === 0) {

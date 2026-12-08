@@ -21,6 +21,7 @@ type NoteCardProps = {
   visibility?: 'PUBLIC' | 'PRIVATE';
   image?: string | null;
   showActions?: boolean;
+  showDeleteAction?: boolean;
   voteCount?: number;
   hasVoted?: boolean;
   bookmarked?: boolean;
@@ -54,6 +55,7 @@ const NoteCard = ({
   visibility,
   image,
   showActions = true,
+  showDeleteAction = false,
   voteCount = 0,
   hasVoted = false,
   bookmarked = false,
@@ -149,14 +151,16 @@ const NoteCard = ({
           </div>
 
           {/* Edit and delete buttons */}
-          {showActions && (
+          {(showActions || showDeleteAction) && (
             <div
               className="d-flex flex-column text-end position-relative"
               style={{ zIndex: 2 }}
             >
-              <Link href={`/notes/${id}/edit`}>
-                <PencilSquare />
-              </Link>
+              {showActions && (
+                <Link href={`/notes/${id}/edit`}>
+                  <PencilSquare />
+                </Link>
+              )}
 
               <DeleteNoteButton noteId={id} title={title} />
             </div>

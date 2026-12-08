@@ -5,7 +5,7 @@ import Filter from '@/components/Filter';
 import { auth } from '@/lib/auth';
 import { getNoteImage } from '@/lib/noteImage';
 import { prisma } from '@/lib/prisma';
-import { NoteVisibility } from '@prisma/client';
+import { NoteVisibility, Role } from '@prisma/client';
 import { formatCourseNumber } from '@/lib/class-format';
 
 type NotesPageProps = {
@@ -55,9 +55,10 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
   const currentUser = session?.user?.email
     ? await prisma.user.findUnique({
         where: { email: session.user.email },
-        select: { id: true },
+        select: { id: true, role: true },
       })
     : null;
+  const isAdmin = currentUser?.role === Role.ADMIN;
   //Filter for bookmarked notes
   const bookmarkFilter =
     showBookmarkedOnly && currentUser
@@ -70,7 +71,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
     ? []
     : await prisma.noteData.findMany({
         where: {
-          visibility: NoteVisibility.PUBLIC,
+          ...(isAdmin ? {} : { visibility: NoteVisibility.PUBLIC }),
           ...courseFilter,
           ...semesterFilter,
           ...professorFilter,
@@ -81,7 +82,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
 
   // Distinct semesters for the dropdown, newest first.
   const distinctSemesters = await prisma.noteData.findMany({
-    where: { visibility: NoteVisibility.PUBLIC },
+    where: isAdmin ? {} : { visibility: NoteVisibility.PUBLIC },
     distinct: ['semester'],
     select: { semester: true },
     orderBy: { semester: 'desc' },
@@ -129,7 +130,11 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
         <Row className="pt-4" id="blockbackground">
           <Col className="mx-3">
             <h1>NOTES</h1>
-            <p>All notes that are public can be searched for here</p>
+            <p>
+              {isAdmin
+                ? 'Review and moderate all notes, including private notes.'
+                : 'All notes that are public can be searched for here'}
+            </p>
           </Col>
         </Row>
 
@@ -170,12 +175,14 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
                       createdAt={note.createdAt}
                       updatedAt={note.updatedAt}
                       fileName={note.fileName}
+                      visibility={isAdmin ? note.visibility : undefined}
                       image={getNoteImage(
                         note.fileData,
                         note.fileMimeType,
                         note.imageUrl,
                       )}
                       showActions={false}
+                      showDeleteAction={isAdmin}
                       voteCount={voteCountMap.get(note.id) ?? 0}
                       hasVoted={votedNoteIds.has(note.id)}
                       bookmarked={bookmarkedNoteIds.has(note.id)}
