@@ -6,6 +6,10 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import * as Yup from 'yup';
 import { Card, Col, Container, Button, Form, Row } from 'react-bootstrap';
 import { createUser } from '@/lib/userActions';
+import {
+  isHawaiiEduEmail,
+  normalizeEmailAddress,
+} from '@/lib/email-validation';
 
 type SignUpForm = {
   email: string;
@@ -17,7 +21,15 @@ type SignUpForm = {
 /** The sign up page. */
 const SignUp = () => {
   const validationSchema = Yup.object().shape({
-    email: Yup.string().required('Email is required').email('Email is invalid'),
+    email: Yup.string()
+      .trim()
+      .required('Email is required')
+      .email('Email is invalid')
+      .test(
+        'hawaii-edu-domain',
+        'Use your @hawaii.edu email address.',
+        (value) => !value || isHawaiiEduEmail(value),
+      ),
     password: Yup.string()
       .required('Password is required')
       .min(6, 'Password must be at least 6 characters')
@@ -37,9 +49,13 @@ const SignUp = () => {
   });
 
   const onSubmit = async (data: SignUpForm) => {
-    // console.log(JSON.stringify(data, null, 2));
-    await createUser(data);
-    await signIn('credentials', { callbackUrl: '/', ...data });
+    const email = normalizeEmailAddress(data.email);
+    await createUser({ email, password: data.password });
+    await signIn('credentials', {
+      callbackUrl: '/',
+      email,
+      password: data.password,
+    });
   };
 
   return (
@@ -54,7 +70,8 @@ const SignUp = () => {
                   <Form.Group className="form-group">
                     <Form.Label>Email</Form.Label>
                     <input
-                      type="text"
+                      type="email"
+                      autoComplete="email"
                       {...register('email')}
                       className={`form-control ${errors.email ? 'is-invalid' : ''}`}
                     />
