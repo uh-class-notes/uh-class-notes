@@ -4,6 +4,7 @@ import Link from 'next/link';
 import DeleteNoteButton from '@/components/DeleteNoteButton';
 import VoteButton from '@/components/VoteButton';
 import BookMark from '@/components/BookMark';
+import { formatSectionNumber } from '@/lib/class-format';
 
 type NoteCardProps = {
   id: number;
@@ -141,9 +142,7 @@ const NoteCard = ({
           >
             {fileName && (
               <div>
-                <span className="badge text-bg-secondary mb-2">
-                  {fileType}
-                </span>
+                <span className="badge text-bg-secondary mb-2">{fileType}</span>
               </div>
             )}
             <div>{description || 'No preview available'}</div>
@@ -157,7 +156,10 @@ const NoteCard = ({
           <div>
             {(section || instructor) && (
               <div className="small">
-                {[section ? `Section ${section}` : null, instructor]
+                {[
+                  section ? `Section ${formatSectionNumber(section)}` : null,
+                  instructor,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </div>
