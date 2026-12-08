@@ -1,5 +1,11 @@
 export function formatCourseNumber(courseNumber: string) {
-  return courseNumber.endsWith('0') ? courseNumber.slice(0, -1) : courseNumber;
+  return /^\d{4}$/.test(courseNumber) && courseNumber.endsWith('0')
+    ? courseNumber.slice(0, -1)
+    : courseNumber;
+}
+
+export function formatSectionNumber(section: string) {
+  return /^\d+$/.test(section) ? section.replace(/^0+(?=\d)/, '') : section;
 }
 
 export function formatSemesterName(code: string) {

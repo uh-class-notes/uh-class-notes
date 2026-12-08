@@ -4,18 +4,29 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from 'react-bootstrap';
 import { Trash3 } from 'react-bootstrap-icons';
-import { formatCourseNumber } from '@/lib/class-format';
+import { formatCourseNumber, formatSectionNumber } from '@/lib/class-format';
 import type { NoteFilterOptions } from '@/lib/noteFilters';
+import type {
+  NoteClassFilter,
+  SavedNoteClassFilter,
+} from '@/lib/noteClassFilters';
 import {
   getNoteClassFilterValue,
   parseNoteClassFilters,
 } from '@/lib/noteClassFilters';
+import {
+  addSavedNoteClass,
+  removeSavedNoteClass,
+  updateSavedNoteClassVisibility,
+} from '@/lib/savedNoteClassActions';
 
 type NoteFiltersProps = {
   options: NoteFilterOptions;
   showExtras?: boolean;
   horizontal?: boolean;
   classSelection?: boolean;
+  savedClasses?: SavedNoteClassFilter[];
+  isAuthenticated?: boolean;
 };
 
 const NoteFilters = ({
@@ -23,6 +34,8 @@ const NoteFilters = ({
   showExtras = false,
   horizontal = false,
   classSelection = false,
+  savedClasses = [],
+  isAuthenticated = false,
 }: NoteFiltersProps) => {
   const router = useRouter();
   const pathname = usePathname();
@@ -48,12 +61,20 @@ const NoteFilters = ({
   const queryString = searchParams.toString();
   const currentProfessor = searchParams.get('professor') ?? '';
   const parsedSelectedClasses = parseNoteClassFilters(selectedClasses);
+  const savedClassEntries = isAuthenticated
+    ? savedClasses
+    : parsedSelectedClasses.map((savedClass) => ({
+        ...savedClass,
+        id: null,
+        showInNotes: !hiddenClassSet.has(getNoteClassFilterValue(savedClass)),
+      }));
   const [draftYear, setDraftYear] = useState(initialYear);
   const [draftSemester, setDraftSemester] = useState(semester);
   const [draftSubjcode, setDraftSubjcode] = useState(initialSubjcode);
   const [draftCrsenumb, setDraftCrsenumb] = useState(initialCrsenumb);
   const [draftSection, setDraftSection] = useState(initialSection);
-  const [classPanel, setClassPanel] = useState<'search' | 'selected'>('search');
+  const classPanel =
+    searchParams.get('classView') === 'saved' ? 'selected' : 'search';
   const year = classSelection ? draftYear : initialYear;
   const selectedSemester = classSelection ? draftSemester : semester;
   const subjcode = classSelection ? draftSubjcode : initialSubjcode;
@@ -115,6 +136,7 @@ const NoteFilters = ({
   const [bookmarked, setBookmarked] = useState(
     searchParams.get('bookmarked') === 'true',
   );
+  const [classActionError, setClassActionError] = useState('');
 
   const updateParams = (updates: Record<string, string>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -152,7 +174,21 @@ const NoteFilters = ({
     router.replace(query ? `${pathname}?${query}` : pathname);
   };
 
-  const removeSelectedClass = (value: string) => {
+  const removeSelectedClass = async (
+    value: string,
+    savedClassId: number | null,
+  ) => {
+    setClassActionError('');
+    if (savedClassId !== null) {
+      const result = await removeSavedNoteClass(savedClassId);
+      if (!result.success) {
+        setClassActionError(result.message);
+        return;
+      }
+      router.refresh();
+      return;
+    }
+
     const params = new URLSearchParams(searchParams.toString());
     const classes = params
       .getAll('classes')
@@ -172,7 +208,7 @@ const NoteFilters = ({
     router.replace(query ? `${pathname}?${query}` : pathname);
   };
 
-  const addDraftClass = () => {
+  const addDraftClass = async () => {
     const value = getNoteClassFilterValue({
       year,
       semester: selectedSemester,
@@ -192,39 +228,91 @@ const NoteFilters = ({
     );
     if (!isAvailable) return;
 
-    const params = new URLSearchParams(searchParams.toString());
-    const classes = new Set(params.getAll('classes'));
-    const alreadyAdded = classes.has(value);
-    classes.add(value);
-    params.delete('classes');
-    for (const selectedClass of classes) {
-      params.append('classes', selectedClass);
-    }
-    if (!alreadyAdded) {
-      const hidden = params
-        .getAll('hiddenClasses')
-        .filter((hiddenClass) => hiddenClass !== value);
-      params.delete('hiddenClasses');
-      for (const hiddenClass of hidden) {
-        params.append('hiddenClasses', hiddenClass);
+    setClassActionError('');
+    if (isAuthenticated) {
+      const result = await addSavedNoteClass({
+        year,
+        semester: selectedSemester,
+        subjcode,
+        crsenumb,
+        section,
+      });
+      if (!result.success) {
+        setClassActionError(result.message);
+        return;
       }
-    }
-    for (const key of ['year', 'semester', 'subjcode', 'crsenumb', 'section']) {
-      params.delete(key);
+
+      const params = new URLSearchParams(searchParams.toString());
+      for (const key of [
+        'year',
+        'semester',
+        'subjcode',
+        'crsenumb',
+        'section',
+        'classes',
+        'hiddenClasses',
+      ]) {
+        params.delete(key);
+      }
+      params.set('classView', 'saved');
+      router.replace(`${pathname}?${params.toString()}`);
+    } else {
+      const params = new URLSearchParams(searchParams.toString());
+      const classes = new Set(params.getAll('classes'));
+      const alreadyAdded = classes.has(value);
+      classes.add(value);
+      params.delete('classes');
+      for (const selectedClass of classes) {
+        params.append('classes', selectedClass);
+      }
+      if (!alreadyAdded) {
+        const hidden = params
+          .getAll('hiddenClasses')
+          .filter((hiddenClass) => hiddenClass !== value);
+        params.delete('hiddenClasses');
+        for (const hiddenClass of hidden) {
+          params.append('hiddenClasses', hiddenClass);
+        }
+      }
+      for (const key of [
+        'year',
+        'semester',
+        'subjcode',
+        'crsenumb',
+        'section',
+      ]) {
+        params.delete(key);
+      }
+      params.set('classView', 'saved');
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname);
     }
 
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname);
     setDraftYear('');
     setDraftSemester('');
     setDraftSubjcode('');
     setDraftCrsenumb('');
     setDraftSection('');
-    setClassPanel('selected');
   };
 
-  const classLabel = (selectedClass: (typeof parsedSelectedClasses)[number]) =>
-    `${selectedClass.year} ${selectedClass.semester} - ${selectedClass.subjcode} ${formatCourseNumber(selectedClass.crsenumb)}, Section ${selectedClass.section}`;
+  const classLabel = (selectedClass: NoteClassFilter) =>
+    `${selectedClass.year} ${selectedClass.semester} - ${selectedClass.subjcode} ${formatCourseNumber(selectedClass.crsenumb)}, Section ${formatSectionNumber(selectedClass.section)}`;
+
+  const setSavedClassVisibility = async (
+    savedClassId: number,
+    showInNotes: boolean,
+  ) => {
+    setClassActionError('');
+    const result = await updateSavedNoteClassVisibility(
+      savedClassId,
+      showInNotes,
+    );
+    if (!result.success) {
+      setClassActionError(result.message);
+      return;
+    }
+    router.refresh();
+  };
 
   // Debounce professor input
   useEffect(() => {
@@ -241,6 +329,11 @@ const NoteFilters = ({
       <h4 className={horizontal ? 'mb-2' : 'pt-2'}>
         {classSelection ? 'Classes' : 'Filter By:'}
       </h4>
+      {classActionError && (
+        <p className="small text-danger" role="alert">
+          {classActionError}
+        </p>
+      )}
 
       {classSelection && (
         <div
@@ -253,7 +346,7 @@ const NoteFilters = ({
             size="sm"
             variant={classPanel === 'search' ? 'primary' : 'outline-primary'}
             aria-pressed={classPanel === 'search'}
-            onClick={() => setClassPanel('search')}
+            onClick={() => updateParams({ classView: 'search' })}
           >
             Search
           </Button>
@@ -262,7 +355,7 @@ const NoteFilters = ({
             size="sm"
             variant={classPanel === 'selected' ? 'primary' : 'outline-primary'}
             aria-pressed={classPanel === 'selected'}
-            onClick={() => setClassPanel('selected')}
+            onClick={() => updateParams({ classView: 'saved' })}
           >
             Saved
           </Button>
@@ -405,7 +498,7 @@ const NoteFilters = ({
               <option value="">Section</option>
               {availableSections.map((option) => (
                 <option key={option.section} value={option.section}>
-                  {option.section}
+                  {formatSectionNumber(option.section)}
                 </option>
               ))}
             </select>
@@ -418,6 +511,7 @@ const NoteFilters = ({
                 type="button"
                 onClick={() =>
                   updateParams({
+                    classView: 'search',
                     year,
                     semester: selectedSemester,
                     subjcode,
@@ -450,11 +544,11 @@ const NoteFilters = ({
       {classSelection && classPanel === 'selected' && (
         <fieldset className="mb-4">
           <legend className="fs-6">Saved classes</legend>
-          {parsedSelectedClasses.length > 0 ? (
+          {savedClassEntries.length > 0 ? (
             <ul className="list-unstyled d-grid gap-2 mb-0">
-              {parsedSelectedClasses.map((selectedClass, index) => {
+              {savedClassEntries.map((selectedClass, index) => {
                 const value = getNoteClassFilterValue(selectedClass);
-                const id = `display-class-${index}`;
+                const checkboxId = `display-class-${index}`;
                 return (
                   <li
                     className="d-flex align-items-start justify-content-between gap-1 rounded border bg-white p-1"
@@ -466,16 +560,24 @@ const NoteFilters = ({
                     >
                       <input
                         className="form-check-input mt-1"
-                        id={id}
+                        id={checkboxId}
                         type="checkbox"
-                        checked={!hiddenClassSet.has(value)}
-                        onChange={(event) =>
-                          updateClassVisibility(value, event.target.checked)
-                        }
+                        checked={selectedClass.showInNotes}
+                        onChange={(event) => {
+                          const showInNotes = event.target.checked;
+                          if (selectedClass.id !== null) {
+                            void setSavedClassVisibility(
+                              selectedClass.id,
+                              showInNotes,
+                            );
+                          } else {
+                            updateClassVisibility(value, showInNotes);
+                          }
+                        }}
                       />
                       <label
                         className="form-check-label lh-sm text-break"
-                        htmlFor={id}
+                        htmlFor={checkboxId}
                       >
                         <span
                           className="d-block fw-semibold"
@@ -483,7 +585,7 @@ const NoteFilters = ({
                         >
                           {selectedClass.subjcode}{' '}
                           {formatCourseNumber(selectedClass.crsenumb)} ·{' '}
-                          {selectedClass.section}
+                          {formatSectionNumber(selectedClass.section)}
                         </span>
                         <span
                           className="d-block text-muted"
@@ -498,7 +600,9 @@ const NoteFilters = ({
                       variant="link"
                       className="p-0 text-danger flex-shrink-0"
                       aria-label={`Remove ${classLabel(selectedClass)}`}
-                      onClick={() => removeSelectedClass(value)}
+                      onClick={() =>
+                        void removeSelectedClass(value, selectedClass.id)
+                      }
                     >
                       <Trash3 />
                     </Button>
@@ -508,6 +612,11 @@ const NoteFilters = ({
             </ul>
           ) : (
             <p className="mb-0">No classes selected.</p>
+          )}
+          {!isAuthenticated && (
+            <p className="small text-muted mt-2 mb-0">
+              Sign in to keep saved classes on your account.
+            </p>
           )}
         </fieldset>
       )}

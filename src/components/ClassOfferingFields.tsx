@@ -2,7 +2,11 @@
 
 import { useState } from 'react';
 import { Col, Form, Row } from 'react-bootstrap';
-import { formatCourseNumber, formatSemesterName } from '@/lib/class-format';
+import {
+  formatCourseNumber,
+  formatSectionNumber,
+  formatSemesterName,
+} from '@/lib/class-format';
 import {
   getAllowedClassDates,
   type ClassMeetingSchedule,
@@ -295,7 +299,7 @@ const ClassOfferingFields = ({
               <option value="">Select year</option>
               {years.map((value) => (
                 <option key={value} value={value}>
-                  {value}
+                  {formatSectionNumber(value)}
                 </option>
               ))}
             </Form.Select>

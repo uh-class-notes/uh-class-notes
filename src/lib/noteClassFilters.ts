@@ -6,6 +6,11 @@ export type NoteClassFilter = {
   section: string;
 };
 
+export type SavedNoteClassFilter = NoteClassFilter & {
+  id: number;
+  showInNotes: boolean;
+};
+
 export function getNoteClassFilterValue(noteClass: NoteClassFilter): string {
   return JSON.stringify([
     noteClass.year,

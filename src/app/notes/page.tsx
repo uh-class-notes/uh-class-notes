@@ -11,6 +11,7 @@ import { formatCourseNumber } from '@/lib/class-format';
 import {
   getNoteClassFilterValue,
   parseNoteClassFilters,
+  type SavedNoteClassFilter,
 } from '@/lib/noteClassFilters';
 import {
   buildNoteFilterWhere,
@@ -26,6 +27,7 @@ type NotesPageProps = {
     subjcode?: string;
     crsenumb?: string;
     section?: string;
+    classView?: string;
     professor?: string;
     bookmarked?: string;
     classes?: string | string[];
@@ -41,11 +43,13 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
     subjcode,
     crsenumb,
     section,
+    classView: requestedClassView,
     professor,
     bookmarked,
     classes,
     hiddenClasses,
   } = await searchParams;
+  const classView = requestedClassView === 'saved' ? 'saved' : 'search';
   const showBookmarkedOnly = bookmarked === 'true';
   const addedClasses = parseNoteClassFilters(
     classes === undefined ? [] : Array.isArray(classes) ? classes : [classes],
@@ -59,37 +63,79 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
           : [hiddenClasses],
     ).map(getNoteClassFilterValue),
   );
-  const selectedClasses = addedClasses.filter(
-    (noteClass) => !hiddenClassValues.has(getNoteClassFilterValue(noteClass)),
+  const session = await auth();
+  const currentUser = session?.user?.email
+    ? await prisma.user.findUnique({
+        where: { email: session.user.email },
+        select: { id: true, role: true },
+      })
+    : null;
+  const persistedSavedClasses = currentUser
+    ? await prisma.savedNoteClass.findMany({
+        where: { userId: currentUser.id },
+        orderBy: { id: 'desc' },
+      })
+    : [];
+  const savedClassOptions: SavedNoteClassFilter[] = persistedSavedClasses.map(
+    (savedClass) => ({
+      id: savedClass.id,
+      year: String(savedClass.year),
+      semester: savedClass.semester,
+      subjcode: savedClass.subjcode,
+      crsenumb: savedClass.crsenumb,
+      section: savedClass.section,
+      showInNotes: savedClass.showInNotes,
+    }),
   );
+  const savedClassCount = currentUser
+    ? savedClassOptions.length
+    : addedClasses.length;
+  const selectedClasses = currentUser
+    ? savedClassOptions
+        .filter((savedClass) => savedClass.showInNotes)
+        .map((savedClass) => ({
+          year: savedClass.year,
+          semester: savedClass.semester,
+          subjcode: savedClass.subjcode,
+          crsenumb: savedClass.crsenumb,
+          section: savedClass.section,
+        }))
+    : addedClasses.filter(
+        (noteClass) =>
+          !hiddenClassValues.has(getNoteClassFilterValue(noteClass)),
+      );
 
   // Course filter
-  const courseFilter = course
-    ? {
-        OR: [
-          {
-            subjcode: {
-              contains: course.split(/\s+/)[0],
-              mode: 'insensitive' as const,
+  const courseFilter =
+    course && classView === 'search'
+      ? {
+          OR: [
+            {
+              subjcode: {
+                contains: course.split(/\s+/)[0],
+                mode: 'insensitive' as const,
+              },
+              crsenumb: {
+                contains: course.split(/\s+/)[1] ?? course.split(/\s+/)[0],
+                mode: 'insensitive' as const,
+              },
             },
-            crsenumb: {
-              contains: course.split(/\s+/)[1] ?? course.split(/\s+/)[0],
-              mode: 'insensitive' as const,
-            },
-          },
-          { subjcode: { contains: course, mode: 'insensitive' as const } },
-          { crsenumb: { contains: course, mode: 'insensitive' as const } },
-        ],
-      }
-    : {};
+            { subjcode: { contains: course, mode: 'insensitive' as const } },
+            { crsenumb: { contains: course, mode: 'insensitive' as const } },
+          ],
+        }
+      : {};
 
-  const noteFilterWhere = buildNoteFilterWhere({
-    year: year ?? '',
-    semester: semester ?? '',
-    subjcode: subjcode ?? '',
-    crsenumb: crsenumb ?? '',
-    section: section ?? '',
-  });
+  const noteFilterWhere =
+    classView === 'search'
+      ? buildNoteFilterWhere({
+          year: year ?? '',
+          semester: semester ?? '',
+          subjcode: subjcode ?? '',
+          crsenumb: crsenumb ?? '',
+          section: section ?? '',
+        })
+      : {};
 
   // Professor filter (case-insensitive substring)
   const professorFilter = professor
@@ -97,7 +143,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
     : {};
 
   const selectedClassFilter =
-    selectedClasses.length > 0
+    classView === 'saved' && selectedClasses.length > 0
       ? {
           OR: selectedClasses.map(
             ({ year, semester, subjcode, crsenumb, section }) => ({
@@ -110,14 +156,6 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
         }
       : {};
 
-  //Get current user and their votes
-  const session = await auth();
-  const currentUser = session?.user?.email
-    ? await prisma.user.findUnique({
-        where: { email: session.user.email },
-        select: { id: true, role: true },
-      })
-    : null;
   const isAdmin = currentUser?.role === Role.ADMIN;
   const visibilityFilter = isAdmin ? {} : { visibility: NoteVisibility.PUBLIC };
   const [filterOptions, registeredClassSections] = await Promise.all([
@@ -133,7 +171,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
 
   const noResults =
     (showBookmarkedOnly && !currentUser) ||
-    (addedClasses.length > 0 && selectedClasses.length === 0);
+    (classView === 'saved' && selectedClasses.length === 0);
   // Fetch notes based on filters
   const notes = noResults
     ? []
@@ -185,14 +223,10 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
   const bookmarkedNoteIds = new Set(userBookmarks.map((b) => b.noteId));
 
   const hasFilters = Boolean(
-    course ||
-    year ||
-    semester ||
-    subjcode ||
-    crsenumb ||
-    section ||
     professor ||
-    selectedClasses.length > 0,
+    (classView === 'saved'
+      ? selectedClasses.length > 0
+      : course || year || semester || subjcode || crsenumb || section),
   );
 
   return (
@@ -213,28 +247,40 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
           className="p-3 mb-5"
           style={{ backgroundColor: 'rgb(224, 224, 224)' }}
         >
-          <p className="form-label">Search for a class</p>
-          <NoteSearch />
+          <Col>
+            <p className="form-label">Search for a class</p>
+            <NoteSearch />
+          </Col>
         </Row>
 
         <Row className="px-0 g-0">
           <Col xs={2}>
-            <Filter options={classFilterOptions} showExtras classSelection />
+            <Filter
+              options={classFilterOptions}
+              showExtras
+              classSelection
+              savedClasses={savedClassOptions}
+              isAuthenticated={Boolean(currentUser)}
+            />
           </Col>
 
           <Col xs={10} className="px-4">
             {notes.length === 0 ? (
               <div className="text-center">
                 <p>
-                  {addedClasses.length > 0 && selectedClasses.length === 0
-                    ? 'Select at least one class to display notes.'
-                    : selectedClasses.length > 0
+                  {classView === 'saved' && selectedClasses.length === 0
+                    ? savedClassCount > 0
+                      ? 'Select at least one saved class to display notes.'
+                      : 'No saved classes yet. Add a class to display its notes.'
+                    : classView === 'saved' && selectedClasses.length > 0
                       ? 'No notes found for the selected class(es).'
                       : hasFilters
                         ? 'No notes match your filters.'
                         : 'No notes available.'}
                 </p>
-                {(hasFilters || showBookmarkedOnly || addedClasses.length > 0) && (
+                {(hasFilters ||
+                  showBookmarkedOnly ||
+                  classView === 'saved') && (
                   <Link href="/notes" className="btn btn-primary">
                     Back to all notes
                   </Link>
