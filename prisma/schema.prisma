@@ -22,16 +22,73 @@ enum NoteVisibility {
   PRIVATE
 }
 
+enum GroupRole {
+  OWNER
+  MEMBER
+}
+
+enum GroupInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 model User {
-  id               Int              @id @default(autoincrement())
-  email            String           @unique
+  id               Int                @id @default(autoincrement())
+  email            String             @unique
   password         String
-  role             Role             @default(USER)
+  role             Role               @default(USER)
   savedClasses     SavedClass[]
   savedNoteClasses SavedNoteClass[]
   notes            NoteData[]
   noteVotes        NoteVote[]
   noteBookmarks    NoteBookmark[]
+  ownedGroups      StudyGroup[]       @relation("StudyGroupOwner")
+  groupMemberships StudyGroupMember[]
+  sentInvites      StudyGroupInvite[] @relation("StudyGroupInviteSender")
+  receivedInvites  StudyGroupInvite[] @relation("StudyGroupInviteReceiver")
+}
+
+model StudyGroup {
+  id          Int                @id @default(autoincrement())
+  name        String
+  description String?
+  ownerId     Int
+  createdAt   DateTime           @default(now())
+  owner       User               @relation("StudyGroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members     StudyGroupMember[]
+  invites     StudyGroupInvite[]
+
+  @@index([ownerId])
+}
+
+model StudyGroupMember {
+  id       Int        @id @default(autoincrement())
+  groupId  Int
+  userId   Int
+  role     GroupRole  @default(MEMBER)
+  joinedAt DateTime   @default(now())
+  group    StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model StudyGroupInvite {
+  id        Int               @id @default(autoincrement())
+  groupId   Int
+  inviterId Int
+  inviteeId Int
+  status    GroupInviteStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  group     StudyGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  inviter   User              @relation("StudyGroupInviteSender", fields: [inviterId], references: [id], onDelete: Cascade)
+  invitee   User              @relation("StudyGroupInviteReceiver", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, inviteeId])
+  @@index([inviteeId, status])
 }
 
 model Offering {
