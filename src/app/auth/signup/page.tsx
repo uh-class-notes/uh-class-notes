@@ -1,10 +1,18 @@
 'use client';
 
-import { signIn } from 'next-auth/react'; // v5 compatible
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as Yup from 'yup';
-import { Card, Col, Container, Button, Form, Row } from 'react-bootstrap';
+import {
+  Alert,
+  Card,
+  Col,
+  Container,
+  Button,
+  Form,
+  Row,
+} from 'react-bootstrap';
 import { createUser } from '@/lib/userActions';
 import {
   isHawaiiEduEmail,
@@ -43,19 +51,30 @@ const SignUp = () => {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<SignUpForm>({
     resolver: yupResolver(validationSchema),
   });
+  const [verificationSentTo, setVerificationSentTo] = useState('');
+  const [registrationError, setRegistrationError] = useState('');
 
   const onSubmit = async (data: SignUpForm) => {
     const email = normalizeEmailAddress(data.email);
-    await createUser({ email, password: data.password });
-    await signIn('credentials', {
-      callbackUrl: '/',
-      email,
-      password: data.password,
-    });
+    setRegistrationError('');
+
+    try {
+      await createUser({ email, password: data.password });
+      setVerificationSentTo(email);
+    } catch (error) {
+      console.error('Account registration failed.', error);
+      setRegistrationError(
+        error instanceof Error &&
+          (error.message.startsWith('Only @hawaii.edu') ||
+            error.message.startsWith('An account with this email'))
+          ? error.message
+          : 'Unable to complete registration. Please try again later.',
+      );
+    }
   };
 
   return (
@@ -66,51 +85,79 @@ const SignUp = () => {
             <h1 className="text-center">Sign Up</h1>
             <Card>
               <Card.Body>
-                <Form onSubmit={handleSubmit(onSubmit)}>
-                  <Form.Group className="form-group">
-                    <Form.Label>Email</Form.Label>
-                    <input
-                      type="email"
-                      autoComplete="email"
-                      {...register('email')}
-                      className={`form-control ${errors.email ? 'is-invalid' : ''}`}
-                    />
-                    <div className="invalid-feedback">{errors.email?.message}</div>
-                  </Form.Group>
+                {verificationSentTo ? (
+                  <Alert variant="success" role="status">
+                    We sent a verification link to {verificationSentTo}. Open
+                    that email to verify your account before signing in.
+                  </Alert>
+                ) : (
+                  <>
+                    {registrationError && (
+                      <Alert variant="danger" role="alert">
+                        {registrationError}
+                      </Alert>
+                    )}
+                    <Form onSubmit={handleSubmit(onSubmit)}>
+                      <Form.Group className="form-group">
+                        <Form.Label>Email</Form.Label>
+                        <input
+                          type="email"
+                          autoComplete="email"
+                          {...register('email')}
+                          className={`form-control ${errors.email ? 'is-invalid' : ''}`}
+                        />
+                        <div className="invalid-feedback">
+                          {errors.email?.message}
+                        </div>
+                      </Form.Group>
 
-                  <Form.Group className="form-group">
-                    <Form.Label>Password</Form.Label>
-                    <input
-                      type="password"
-                      {...register('password')}
-                      className={`form-control ${errors.password ? 'is-invalid' : ''}`}
-                    />
-                    <div className="invalid-feedback">{errors.password?.message}</div>
-                  </Form.Group>
-                  <Form.Group className="form-group">
-                    <Form.Label>Confirm Password</Form.Label>
-                    <input
-                      type="password"
-                      {...register('confirmPassword')}
-                      className={`form-control ${errors.confirmPassword ? 'is-invalid' : ''}`}
-                    />
-                    <div className="invalid-feedback">{errors.confirmPassword?.message}</div>
-                  </Form.Group>
-                  <Form.Group className="form-group py-3">
-                    <Row>
-                      <Col>
-                        <Button type="submit" className="btn btn-primary">
-                          Register
-                        </Button>
-                      </Col>
-                      <Col>
-                        <Button type="button" onClick={() => reset()} className="btn btn-warning float-right">
-                          Reset
-                        </Button>
-                      </Col>
-                    </Row>
-                  </Form.Group>
-                </Form>
+                      <Form.Group className="form-group">
+                        <Form.Label>Password</Form.Label>
+                        <input
+                          type="password"
+                          {...register('password')}
+                          className={`form-control ${errors.password ? 'is-invalid' : ''}`}
+                        />
+                        <div className="invalid-feedback">
+                          {errors.password?.message}
+                        </div>
+                      </Form.Group>
+                      <Form.Group className="form-group">
+                        <Form.Label>Confirm Password</Form.Label>
+                        <input
+                          type="password"
+                          {...register('confirmPassword')}
+                          className={`form-control ${errors.confirmPassword ? 'is-invalid' : ''}`}
+                        />
+                        <div className="invalid-feedback">
+                          {errors.confirmPassword?.message}
+                        </div>
+                      </Form.Group>
+                      <Form.Group className="form-group py-3">
+                        <Row>
+                          <Col>
+                            <Button
+                              type="submit"
+                              className="btn btn-primary"
+                              disabled={isSubmitting}
+                            >
+                              {isSubmitting ? 'Sending...' : 'Register'}
+                            </Button>
+                          </Col>
+                          <Col>
+                            <Button
+                              type="button"
+                              onClick={() => reset()}
+                              className="btn btn-warning float-right"
+                            >
+                              Reset
+                            </Button>
+                          </Col>
+                        </Row>
+                      </Form.Group>
+                    </Form>
+                  </>
+                )}
               </Card.Body>
               <Card.Footer>
                 Already have an account?
