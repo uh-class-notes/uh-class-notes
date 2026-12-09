@@ -5,6 +5,7 @@ import DeleteNoteButton from '@/components/DeleteNoteButton';
 import VoteButton from '@/components/VoteButton';
 import BookMark from '@/components/BookMark';
 import ReportButton from '@/components/ReportButton';
+import { formatSectionNumber } from '@/lib/class-format';
 
 type NoteCardProps = {
   id: number;
@@ -164,7 +165,10 @@ const NoteCard = ({
           <div>
             {(section || instructor) && (
               <div className="small">
-                {[section ? `Section ${section}` : null, instructor]
+                {[
+                  section ? `Section ${formatSectionNumber(section)}` : null,
+                  instructor,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </div>
