@@ -54,6 +54,25 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
     },
   });
 
+  const noteIds = notes.map((n) => n.id);
+
+  // Vote counts for these notes.
+  const voteCounts = await prisma.noteVote.groupBy({
+    by: ['noteId'],
+    where: { noteId: { in: noteIds } },
+    _count: { noteId: true },
+  });
+  const voteCountMap = new Map(
+    voteCounts.map((v) => [v.noteId, v._count.noteId]),
+  );
+
+  // Which of these notes the current user already voted on.
+  const userVotes = await prisma.noteVote.findMany({
+    where: { userId: dbUser.id, noteId: { in: noteIds } },
+    select: { noteId: true },
+  });
+  const votedNoteIds = new Set(userVotes.map((v) => v.noteId));
+
   return (
     <Container fluid className="py-5">
 
@@ -104,6 +123,8 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
                   note.imageUrl,
                 )}
                 showActions={true}
+                voteCount={voteCountMap.get(note.id) ?? 0}
+                hasVoted={votedNoteIds.has(note.id)}
               />
             </Col>
           ))}
