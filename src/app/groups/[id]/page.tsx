@@ -3,15 +3,14 @@ import {
   Container,
   Row,
   Col,
-  Button,
   ListGroup,
   ListGroupItem,
 } from 'react-bootstrap';
 import { PersonPlus } from 'react-bootstrap-icons';
 import { NoteVisibility } from '@prisma/client';
+import GroupInviteForm from '@/components/GroupInviteForm';
 import NoteCard from '@/components/NoteCard';
 import { formatCourseNumber } from '@/lib/class-format';
-import { inviteToGroup } from '@/lib/groupActions';
 import { getNoteImage } from '@/lib/noteImage';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
@@ -91,25 +90,7 @@ const GroupViewPage = async ({ params }: GroupViewProps) => {
             <h4 className="mb-3">
               Invite <PersonPlus className="ms-1" />
             </h4>
-            <form action={inviteToGroup}>
-              <input type="hidden" name="groupId" value={group.id} />
-              <div className="mb-3">
-                <label className="form-label" htmlFor={`invite-${group.id}`}>
-                  Email
-                </label>
-                <input
-                  id={`invite-${group.id}`}
-                  className="form-control"
-                  name="email"
-                  type="email"
-                  placeholder="person@example.com"
-                  required
-                />
-              </div>
-              <Button type="submit" variant="primary">
-                Invite
-              </Button>
-            </form>
+            <GroupInviteForm groupId={group.id} />
           </Col>
         </Row>
 
