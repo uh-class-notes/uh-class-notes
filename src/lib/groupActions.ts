@@ -77,14 +77,17 @@ export async function inviteToGroup(formData: FormData) {
   const groupId = readId(formData, 'groupId');
   const email = readText(formData, 'email').toLowerCase();
   if (!groupId || !email) {
-    throw new Error('Choose a valid group and email.');
+    return { success: false as const, message: 'Enter a valid email address.' };
   }
 
   const membership = await prisma.studyGroupMember.findUnique({
     where: { groupId_userId: { groupId, userId: user.id } },
   });
   if (!membership) {
-    throw new Error('You are not a member of this group.');
+    return {
+      success: false as const,
+      message: 'You are not a member of this group.',
+    };
   }
 
   const invitee = await prisma.user.findUnique({
@@ -92,17 +95,23 @@ export async function inviteToGroup(formData: FormData) {
     select: { id: true },
   });
   if (!invitee) {
-    throw new Error('No account was found with that email.');
+    return {
+      success: false as const,
+      message: 'No account was found with that email.',
+    };
   }
   if (invitee.id === user.id) {
-    throw new Error('You cannot invite yourself.');
+    return { success: false as const, message: 'You cannot invite yourself.' };
   }
 
   const existingMember = await prisma.studyGroupMember.findUnique({
     where: { groupId_userId: { groupId, userId: invitee.id } },
   });
   if (existingMember) {
-    throw new Error('That user is already in the group.');
+    return {
+      success: false as const,
+      message: 'That user is already in the group.',
+    };
   }
 
   await prisma.studyGroupInvite.upsert({
@@ -121,6 +130,7 @@ export async function inviteToGroup(formData: FormData) {
 
   revalidatePath('/groups');
   revalidatePath(`/groups/${groupId}`);
+  return { success: true as const, message: 'Invitation sent.' };
 }
 
 export async function respondToInvite(formData: FormData) {
