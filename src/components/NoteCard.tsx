@@ -149,9 +149,7 @@ const NoteCard = ({
           >
             {fileName && (
               <div>
-                <span className="badge text-bg-secondary mb-2">
-                  {fileType}
-                </span>
+                <span className="badge text-bg-secondary mb-2">{fileType}</span>
               </div>
             )}
             <div>{description || 'No preview available'}</div>
