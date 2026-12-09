@@ -23,15 +23,26 @@ enum NoteVisibility {
 }
 
 model User {
-  id               Int              @id @default(autoincrement())
-  email            String           @unique
-  password         String
-  role             Role             @default(USER)
-  savedClasses     SavedClass[]
-  savedNoteClasses SavedNoteClass[]
-  notes            NoteData[]
-  noteVotes        NoteVote[]
-  noteBookmarks    NoteBookmark[]
+  id                     Int                     @id @default(autoincrement())
+  email                  String                  @unique
+  password               String
+  role                   Role                    @default(USER)
+  emailVerifiedAt        DateTime?
+  savedClasses           SavedClass[]
+  savedNoteClasses       SavedNoteClass[]
+  notes                  NoteData[]
+  noteVotes              NoteVote[]
+  noteBookmarks          NoteBookmark[]
+  emailVerificationToken EmailVerificationToken?
+}
+
+model EmailVerificationToken {
+  tokenHash String   @id
+  userId    Int      @unique
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
 
 model Offering {
