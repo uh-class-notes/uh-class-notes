@@ -187,6 +187,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
           ],
         },
         orderBy: { id: 'desc' },
+        include: { _count: { select: { reports: true } } },
       });
 
   const users = await prisma.user.findMany({
@@ -221,6 +222,14 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
     : [];
 
   const bookmarkedNoteIds = new Set(userBookmarks.map((b) => b.noteId));
+
+  const userReports = currentUser
+    ? await prisma.noteReport.findMany({
+        where: { userId: currentUser.id, noteId: { in: noteIds } },
+        select: { noteId: true },
+      })
+    : [];
+  const reportedNoteIds = new Set(userReports.map((report) => report.noteId));
 
   const hasFilters = Boolean(
     professor ||
@@ -314,6 +323,9 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
                       voteCount={voteCountMap.get(note.id) ?? 0}
                       hasVoted={votedNoteIds.has(note.id)}
                       bookmarked={bookmarkedNoteIds.has(note.id)}
+                      reportCount={note._count.reports}
+                      hasReported={reportedNoteIds.has(note.id)}
+                      showReportCount={isAdmin}
                     />
                   </Col>
                 ))}

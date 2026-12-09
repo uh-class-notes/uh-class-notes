@@ -22,16 +22,85 @@ enum NoteVisibility {
   PRIVATE
 }
 
+enum GroupRole {
+  OWNER
+  MEMBER
+}
+
+enum GroupInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 model User {
-  id               Int              @id @default(autoincrement())
-  email            String           @unique
-  password         String
-  role             Role             @default(USER)
-  savedClasses     SavedClass[]
-  savedNoteClasses SavedNoteClass[]
-  notes            NoteData[]
-  noteVotes        NoteVote[]
-  noteBookmarks    NoteBookmark[]
+  id                     Int                     @id @default(autoincrement())
+  email                  String                  @unique
+  password               String
+  role                   Role                    @default(USER)
+  emailVerifiedAt        DateTime?
+  savedClasses           SavedClass[]
+  savedNoteClasses       SavedNoteClass[]
+  notes                  NoteData[]
+  noteVotes              NoteVote[]
+  noteBookmarks          NoteBookmark[]
+  noteReports            NoteReport[]
+  emailVerificationToken EmailVerificationToken?
+  ownedGroups            StudyGroup[]            @relation("StudyGroupOwner")
+  groupMemberships       StudyGroupMember[]
+  sentInvites            StudyGroupInvite[]      @relation("StudyGroupInviteSender")
+  receivedInvites        StudyGroupInvite[]      @relation("StudyGroupInviteReceiver")
+}
+
+model EmailVerificationToken {
+  tokenHash String   @id
+  userId    Int      @unique
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
+model StudyGroup {
+  id          Int                @id @default(autoincrement())
+  name        String
+  description String?
+  ownerId     Int
+  createdAt   DateTime           @default(now())
+  owner       User               @relation("StudyGroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members     StudyGroupMember[]
+  invites     StudyGroupInvite[]
+
+  @@index([ownerId])
+}
+
+model StudyGroupMember {
+  id       Int        @id @default(autoincrement())
+  groupId  Int
+  userId   Int
+  role     GroupRole  @default(MEMBER)
+  joinedAt DateTime   @default(now())
+  group    StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model StudyGroupInvite {
+  id        Int               @id @default(autoincrement())
+  groupId   Int
+  inviterId Int
+  inviteeId Int
+  status    GroupInviteStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  group     StudyGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  inviter   User              @relation("StudyGroupInviteSender", fields: [inviterId], references: [id], onDelete: Cascade)
+  invitee   User              @relation("StudyGroupInviteReceiver", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, inviteeId])
+  @@index([inviteeId, status])
 }
 
 model Offering {
@@ -131,6 +200,7 @@ model NoteData {
   user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   votes        NoteVote[]
   bookmarks    NoteBookmark[]
+  reports      NoteReport[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])
@@ -148,6 +218,19 @@ model NoteVote {
 }
 
 model NoteBookmark {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  noteId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note      NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId])
+  @@index([userId])
+}
+
+model NoteReport {
   id        Int      @id @default(autoincrement())
   userId    Int
   noteId    Int
