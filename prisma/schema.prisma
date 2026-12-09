@@ -39,12 +39,15 @@ model User {
   password               String
   role                   Role                    @default(USER)
   emailVerifiedAt        DateTime?
+  upvoteCredits          Int                     @default(0)
   savedClasses           SavedClass[]
   savedNoteClasses       SavedNoteClass[]
   notes                  NoteData[]
   noteVotes              NoteVote[]
   noteBookmarks          NoteBookmark[]
   noteReports            NoteReport[]
+  voteCredits            VoteCredit[]
+  rewardRedemptions      RewardRedemption[]
   emailVerificationToken EmailVerificationToken?
   ownedGroups            StudyGroup[]            @relation("StudyGroupOwner")
   groupMemberships       StudyGroupMember[]
@@ -201,6 +204,7 @@ model NoteData {
   votes        NoteVote[]
   bookmarks    NoteBookmark[]
   reports      NoteReport[]
+  voteCredits  VoteCredit[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])
@@ -241,4 +245,29 @@ model NoteReport {
   @@unique([userId, noteId])
   @@index([noteId])
   @@index([userId])
+}
+
+model VoteCredit {
+  id        Int      @id @default(autoincrement())
+  voterId   Int
+  noteId    Int
+  createdAt DateTime @default(now())
+  voter     User     @relation(fields: [voterId], references: [id], onDelete: Cascade)
+  note      NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([voterId, noteId])
+  @@index([noteId])
+}
+
+model RewardRedemption {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  rewardId   String
+  rewardName String
+  creditCost Int
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, rewardId])
+  @@index([userId, createdAt])
 }
