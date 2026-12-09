@@ -4,10 +4,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { getNoteImage } from '@/lib/noteImage';
-import { formatCourseNumber } from '@/lib/class-format';
+import { formatCourseNumber, formatSectionNumber } from '@/lib/class-format';
 import { prisma } from '@/lib/prisma';
 
-const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) => {
+const NoteDetailPage = async ({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) => {
   const { id } = await params;
   const noteId = Number(id);
   if (!Number.isSafeInteger(noteId) || noteId < 1) notFound();
@@ -32,11 +36,7 @@ const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) =
     });
     if (!owner || owner.id !== note.userId) notFound();
   }
-  const image = getNoteImage(
-    note.fileData,
-    note.fileMimeType,
-    note.imageUrl,
-  );
+  const image = getNoteImage(note.fileData, note.fileMimeType, note.imageUrl);
 
   return (
     <main className="container py-4">
@@ -48,7 +48,9 @@ const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) =
           <h1>{note.title}</h1>
           <p className="mb-1">
             {note.subjcode} {formatCourseNumber(note.crsenumb)}
-            {note.section ? `, Section ${note.section}` : ''}
+            {note.section
+              ? `, Section ${formatSectionNumber(note.section)}`
+              : ''}
           </p>
           <p className="mb-1">{note.semester}</p>
           {note.noteDate && (
@@ -56,7 +58,9 @@ const NoteDetailPage = async ({ params }: { params: Promise<{ id: string }> }) =
               Date: {note.noteDate.toISOString().slice(0, 10)}
             </p>
           )}
-          {note.instructor && <p className="mb-1">Instructor: {note.instructor}</p>}
+          {note.instructor && (
+            <p className="mb-1">Instructor: {note.instructor}</p>
+          )}
           <p className="mb-1">
             Visibility: {note.visibility === 'PUBLIC' ? 'Public' : 'Private'}
           </p>
