@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { ArrowUp } from 'react-bootstrap-icons';
-import { toggleVote } from '@/lib/voteActions';
+import { setNoteVote } from '@/lib/voteActions';
 
 type NoteVoteButtonProps = {
   noteId: number;
@@ -25,17 +25,19 @@ export default function NoteVoteButton({
     e.stopPropagation();
 
     // Optimistic update
+    const previousCount = count;
     const nextVoted = !voted;
     setVoted(nextVoted);
     setCount((c) => c + (nextVoted ? 1 : -1));
 
     startTransition(async () => {
       try {
-        await toggleVote(noteId);
+        const result = await setNoteVote(noteId, nextVoted);
+        setVoted(result.voted);
+        setCount(result.count);
       } catch (err) {
-        // Revert on failure
         setVoted(voted);
-        setCount(initialCount);
+        setCount(previousCount);
         console.error(err);
       }
     });

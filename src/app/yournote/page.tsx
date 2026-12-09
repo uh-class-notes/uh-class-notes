@@ -7,10 +7,7 @@ import { loggedInProtectedPage } from '@/lib/page-protection';
 import { getNoteImage } from '@/lib/noteImage';
 import { formatCourseNumber } from '@/lib/class-format';
 import Filter from '@/components/Filter';
-import {
-  buildNoteFilterWhere,
-  getNoteFilterOptions,
-} from '@/lib/noteFilters';
+import { buildNoteFilterWhere, getNoteFilterOptions } from '@/lib/noteFilters';
 
 type YourNotesPageProps = {
   searchParams: Promise<{
@@ -24,22 +21,12 @@ type YourNotesPageProps = {
 };
 
 const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
-  const {
-    course,
-    year,
-    semester,
-    subjcode,
-    crsenumb,
-    section,
-  } = await searchParams;
-  // Get the logged-in user.
+  const { course, year, semester, subjcode, crsenumb, section } =
+    await searchParams;
   const user = await loggedInProtectedPage();
 
-  // Find the user in the database.
   const dbUser = await prisma.user.findUniqueOrThrow({
-    where: {
-      email: user.email,
-    },
+    where: { email: user.email },
   });
 
   const courseFilter = course
@@ -51,8 +38,7 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
               mode: 'insensitive' as const,
             },
             crsenumb: {
-              contains:
-                course.split(/\s+/)[1] ?? course.split(/\s+/)[0],
+              contains: course.split(/\s+/)[1] ?? course.split(/\s+/)[0],
               mode: 'insensitive' as const,
             },
           },
@@ -70,43 +56,37 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
   });
   const filterOptions = await getNoteFilterOptions({ userId: dbUser.id });
 
-  // Retrieve only the notes created by this user.
   const notes = await prisma.noteData.findMany({
     where: {
       userId: dbUser.id,
       ...courseFilter,
       ...noteFilterWhere,
     },
-    orderBy: {
-      id: 'desc',
-    },
+    orderBy: { id: 'desc' },
   });
+  const noteIds = notes.map((note) => note.id);
+  const [voteCounts, userVotes] = await Promise.all([
+    prisma.noteVote.groupBy({
+      by: ['noteId'],
+      where: { noteId: { in: noteIds } },
+      _count: { noteId: true },
+    }),
+    prisma.noteVote.findMany({
+      where: { userId: dbUser.id, noteId: { in: noteIds } },
+      select: { noteId: true },
+    }),
+  ]);
+  const voteCountByNoteId = new Map(
+    voteCounts.map((vote) => [vote.noteId, vote._count.noteId]),
+  );
+  const votedNoteIds = new Set(userVotes.map((vote) => vote.noteId));
+
   const hasFilters = Boolean(
     course || year || semester || subjcode || crsenumb || section,
   );
 
-  const noteIds = notes.map((n) => n.id);
-
-  // Vote counts for these notes.
-  const voteCounts = await prisma.noteVote.groupBy({
-    by: ['noteId'],
-    where: { noteId: { in: noteIds } },
-    _count: { noteId: true },
-  });
-  const voteCountMap = new Map(
-    voteCounts.map((v) => [v.noteId, v._count.noteId]),
-  );
-
-  // Which of these notes the current user already voted on.
-  const userVotes = await prisma.noteVote.findMany({
-    where: { userId: dbUser.id, noteId: { in: noteIds } },
-    select: { noteId: true },
-  });
-  const votedNoteIds = new Set(userVotes.map((v) => v.noteId));
-
   return (
     <Container fluid className="py-5">
-
       <Row className="pt-4" id="blockbackground">
         <Col className="mx-3">
           <h1>YOUR NOTES</h1>
@@ -164,14 +144,13 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
                   note.imageUrl,
                 )}
                 showActions={true}
-                voteCount={voteCountMap.get(note.id) ?? 0}
+                voteCount={voteCountByNoteId.get(note.id) ?? 0}
                 hasVoted={votedNoteIds.has(note.id)}
               />
             </Col>
           ))}
         </Row>
       )}
-
     </Container>
   );
 };

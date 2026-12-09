@@ -4,7 +4,14 @@ import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
-export async function toggleVote(noteId: number) {
+export async function setNoteVote(noteId: number, shouldVote: boolean) {
+  if (!Number.isSafeInteger(noteId) || noteId < 1) {
+    throw new Error('Invalid note.');
+  }
+  if (typeof shouldVote !== 'boolean') {
+    throw new Error('Invalid vote state.');
+  }
+
   const session = await auth();
   const email = session?.user?.email;
 
@@ -21,22 +28,53 @@ export async function toggleVote(noteId: number) {
     throw new Error('User not found.');
   }
 
-  const existing = await prisma.noteVote.findUnique({
-    where: {
-      userId_noteId: { userId: user.id, noteId },
-    },
+  const result = await prisma.$transaction(async (transaction) => {
+    let changed = false;
+
+    if (shouldVote) {
+      const note = await transaction.noteData.findUnique({
+        where: { id: noteId },
+        select: { userId: true },
+      });
+
+      if (!note) {
+        throw new Error('Note not found.');
+      }
+
+      const createdVote = await transaction.noteVote.createMany({
+        data: { userId: user.id, noteId },
+        skipDuplicates: true,
+      });
+      changed = createdVote.count === 1;
+
+      if (changed) {
+        const createdCredit = await transaction.voteCredit.createMany({
+          data: { voterId: user.id, noteId },
+          skipDuplicates: true,
+        });
+
+        if (createdCredit.count === 1) {
+          await transaction.user.update({
+            where: { id: note.userId },
+            data: { upvoteCredits: { increment: 1 } },
+          });
+        }
+      }
+    } else {
+      const deletedVote = await transaction.noteVote.deleteMany({
+        where: { userId: user.id, noteId },
+      });
+      changed = deletedVote.count === 1;
+    }
+
+    const count = await transaction.noteVote.count({ where: { noteId } });
+    return { voted: shouldVote, changed, count };
   });
 
-  if (existing) {
-    await prisma.noteVote.delete({ where: { id: existing.id } });
-  } else {
-    await prisma.noteVote.create({
-      data: { userId: user.id, noteId },
-    });
-  }
-
   revalidatePath('/notes');
+  revalidatePath('/yournote');
   revalidatePath(`/notes/${noteId}`);
+  revalidatePath('/account');
 
-  return { voted: !existing };
+  return result;
 }
