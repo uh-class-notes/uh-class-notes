@@ -29,6 +29,7 @@ model User {
   role                   Role                    @default(USER)
   emailVerifiedAt        DateTime?
   savedClasses           SavedClass[]
+  savedNoteClasses       SavedNoteClass[]
   notes                  NoteData[]
   noteVotes              NoteVote[]
   noteBookmarks          NoteBookmark[]
@@ -104,6 +105,20 @@ model SavedClass {
   offering   Offering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
 
   @@unique([userId, offeringId])
+}
+
+model SavedNoteClass {
+  id          Int     @id @default(autoincrement())
+  userId      Int
+  year        Int
+  semester    String
+  subjcode    String
+  crsenumb    String
+  section     String
+  showInNotes Boolean @default(true)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year, semester, subjcode, crsenumb, section], map: "SavedNoteClass_userId_courseSection_key")
 }
 
 model NoteData {
