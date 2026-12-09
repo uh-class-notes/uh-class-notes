@@ -34,19 +34,31 @@ enum GroupInviteStatus {
 }
 
 model User {
-  id               Int                @id @default(autoincrement())
-  email            String             @unique
-  password         String
-  role             Role               @default(USER)
-  savedClasses     SavedClass[]
-  savedNoteClasses SavedNoteClass[]
-  notes            NoteData[]
-  noteVotes        NoteVote[]
-  noteBookmarks    NoteBookmark[]
-  ownedGroups      StudyGroup[]       @relation("StudyGroupOwner")
-  groupMemberships StudyGroupMember[]
-  sentInvites      StudyGroupInvite[] @relation("StudyGroupInviteSender")
-  receivedInvites  StudyGroupInvite[] @relation("StudyGroupInviteReceiver")
+  id                     Int                     @id @default(autoincrement())
+  email                  String                  @unique
+  password               String
+  role                   Role                    @default(USER)
+  emailVerifiedAt        DateTime?
+  savedClasses           SavedClass[]
+  savedNoteClasses       SavedNoteClass[]
+  notes                  NoteData[]
+  noteVotes              NoteVote[]
+  noteBookmarks          NoteBookmark[]
+  noteReports            NoteReport[]
+  emailVerificationToken EmailVerificationToken?
+  ownedGroups            StudyGroup[]            @relation("StudyGroupOwner")
+  groupMemberships       StudyGroupMember[]
+  sentInvites            StudyGroupInvite[]      @relation("StudyGroupInviteSender")
+  receivedInvites        StudyGroupInvite[]      @relation("StudyGroupInviteReceiver")
+}
+
+model EmailVerificationToken {
+  tokenHash String   @id
+  userId    Int      @unique
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
 
 model StudyGroup {
@@ -188,6 +200,7 @@ model NoteData {
   user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   votes        NoteVote[]
   bookmarks    NoteBookmark[]
+  reports      NoteReport[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])
@@ -205,6 +218,19 @@ model NoteVote {
 }
 
 model NoteBookmark {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  noteId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note      NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId])
+  @@index([userId])
+}
+
+model NoteReport {
   id        Int      @id @default(autoincrement())
   userId    Int
   noteId    Int
