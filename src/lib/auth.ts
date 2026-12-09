@@ -3,6 +3,7 @@ import NextAuth, { type DefaultSession } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { prisma } from './prisma';
 import bcrypt from 'bcrypt';
+import { normalizeEmailAddress } from './email-validation';
 
 declare module 'next-auth' {
   interface Session {
@@ -29,10 +30,12 @@ export const { auth, signIn, signOut, handlers } = NextAuth({
         ) {
           return null;
         }
-        const user = await prisma.user.findUnique({ where: { email: credentials.email } });
+        const user = await prisma.user.findUnique({
+          where: { email: normalizeEmailAddress(credentials.email) },
+        });
         if (!user || typeof user.password !== 'string') return null;
         const isValid = await bcrypt.compare(credentials.password, user.password);
-        if (!isValid) return null;
+        if (!isValid || !user.emailVerifiedAt) return null;
         // Return user object for session
         return {
           id: user.id.toString(),
