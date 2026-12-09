@@ -17,8 +17,7 @@
    npm install
    ```
 
-2. Copy `sample.env` to `.env` and set `DATABASE_URL`, `AUTH_SECRET`,
-   `AUTH_URL`, `GMAIL_USER`, and `GMAIL_APP_PASSWORD`.
+2. Copy `sample.env` to `.env` and set `DATABASE_URL` and `AUTH_SECRET`.
 3. Create the database named in `DATABASE_URL`.
 4. Apply the database schema and generate the Prisma client:
 
@@ -34,20 +33,6 @@
    ```
 
 Open [http://localhost:3000](http://localhost:3000) to view the application.
-
-## Email verification
-
-New accounts must verify their `@hawaii.edu` email before they can sign in.
-Email is sent through a dedicated Gmail account. Enable 2-Step Verification on
-that account, create a Google App Password, and set `GMAIL_USER` and
-`GMAIL_APP_PASSWORD`. Set `AUTH_URL` to the public base URL of the deployed app.
-Existing accounts are marked as verified by the email-verification migration.
-
-For Vercel, add these environment variables in **Project Settings > Environment
-Variables** and redeploy. App Passwords may not be available on some managed
-Google accounts; see [Google's App Password instructions][google-app-passwords].
-
-[google-app-passwords]: https://support.google.com/accounts/answer/185833
 
 ## Available Commands
 
