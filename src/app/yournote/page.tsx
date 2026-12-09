@@ -6,13 +6,32 @@ import { prisma } from '@/lib/prisma';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { getNoteImage } from '@/lib/noteImage';
 import { formatCourseNumber } from '@/lib/class-format';
+import Filter from '@/components/Filter';
+import {
+  buildNoteFilterWhere,
+  getNoteFilterOptions,
+} from '@/lib/noteFilters';
 
 type YourNotesPageProps = {
-  searchParams: Promise<{ course?: string }>;
+  searchParams: Promise<{
+    course?: string;
+    year?: string;
+    semester?: string;
+    subjcode?: string;
+    crsenumb?: string;
+    section?: string;
+  }>;
 };
 
 const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
-  const { course } = await searchParams;
+  const {
+    course,
+    year,
+    semester,
+    subjcode,
+    crsenumb,
+    section,
+  } = await searchParams;
   // Get the logged-in user.
   const user = await loggedInProtectedPage();
 
@@ -42,17 +61,29 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
         ],
       }
     : {};
+  const noteFilterWhere = buildNoteFilterWhere({
+    year: year ?? '',
+    semester: semester ?? '',
+    subjcode: subjcode ?? '',
+    crsenumb: crsenumb ?? '',
+    section: section ?? '',
+  });
+  const filterOptions = await getNoteFilterOptions({ userId: dbUser.id });
 
   // Retrieve only the notes created by this user.
   const notes = await prisma.noteData.findMany({
     where: {
       userId: dbUser.id,
       ...courseFilter,
+      ...noteFilterWhere,
     },
     orderBy: {
       id: 'desc',
     },
   });
+  const hasFilters = Boolean(
+    course || year || semester || subjcode || crsenumb || section,
+  );
 
   const noteIds = notes.map((n) => n.id);
 
@@ -82,7 +113,7 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
           <p>View all the notes you have created here</p>
         </Col>
       </Row>
-      <Row className="p-3 mb-5" style={{ backgroundColor: 'rgb(224, 224, 224)' }}>
+      <Row className="p-3 mb-2" style={{ backgroundColor: 'rgb(224, 224, 224)' }}>
         <Col md={8}>
           <p className="form-label">Search for a class</p>
           <NoteSearch />
@@ -94,10 +125,20 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
         </Col>
       </Row>
 
+      <Row className="mb-4">
+        <Col>
+          <Filter options={filterOptions} horizontal />
+        </Col>
+      </Row>
+
       {notes.length === 0 ? (
         <div className="text-center py-5">
-          <h4>You have not created any notes yet.</h4>
-          <p>Create your first note to get started.</p>
+          <h4>
+            {hasFilters
+              ? 'No notes match your filters.'
+              : 'You have not created any notes yet.'}
+          </h4>
+          {!hasFilters && <p>Create your first note to get started.</p>}
         </div>
       ) : (
         <Row xs={1} md={2} lg={3} className="g-4">

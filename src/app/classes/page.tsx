@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Container, Table } from 'react-bootstrap';
 import RemoveClassForm from '@/components/RemoveClassForm';
-import { formatCourseNumber } from '@/lib/class-format';
+import { formatCourseNumber, formatSectionNumber } from '@/lib/class-format';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
 
@@ -54,7 +54,7 @@ const ClassesPage = async () => {
                   </td>
                   <td>{formatCourseNumber(offering.course.crsenumb)}</td>
                   <td>{offering.crn}</td>
-                  <td>{offering.seqnumb}</td>
+                  <td>{formatSectionNumber(offering.seqnumb)}</td>
                   <td>{offering.lastName ?? 'Not listed'}</td>
                   <td>
                     <RemoveClassForm id={id} />
