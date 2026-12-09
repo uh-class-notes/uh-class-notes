@@ -8,7 +8,11 @@ import {
   ListGroupItem,
 } from 'react-bootstrap';
 import { PersonPlus } from 'react-bootstrap-icons';
+import { NoteVisibility } from '@prisma/client';
+import NoteCard from '@/components/NoteCard';
+import { formatCourseNumber } from '@/lib/class-format';
 import { inviteToGroup } from '@/lib/groupActions';
+import { getNoteImage } from '@/lib/noteImage';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
 
@@ -43,6 +47,20 @@ const GroupViewPage = async ({ params }: GroupViewProps) => {
     },
   });
   if (!group) notFound();
+
+  const notes = await prisma.noteData.findMany({
+    where: {
+      userId: { in: group.members.map((member) => member.userId) },
+      OR: [
+        { visibility: NoteVisibility.PUBLIC },
+        { userId: user.id },
+      ],
+    },
+    include: {
+      user: { select: { email: true } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  });
 
   return (
     <main className="py-4">
@@ -94,6 +112,42 @@ const GroupViewPage = async ({ params }: GroupViewProps) => {
             </form>
           </Col>
         </Row>
+
+        <section>
+          <h2 className="mb-3">Group Notes</h2>
+          {notes.length === 0 ? (
+            <p>No public notes from group members yet.</p>
+          ) : (
+            <Row xs={1} md={2} lg={3} className="g-4">
+              {notes.map((note) => (
+                <Col key={note.id}>
+                  <NoteCard
+                    id={note.id}
+                    title={note.title}
+                    description={note.textContent ?? ''}
+                    author={note.user.email}
+                    course={`${note.subjcode} ${formatCourseNumber(note.crsenumb)}`}
+                    semester={note.semester}
+                    section={note.section}
+                    instructor={note.instructor}
+                    noteDate={note.noteDate}
+                    createdAt={note.createdAt}
+                    updatedAt={note.updatedAt}
+                    fileName={note.fileName}
+                    visibility={note.visibility}
+                    image={getNoteImage(
+                      note.fileData,
+                      note.fileMimeType,
+                      note.imageUrl,
+                    )}
+                    showActions={false}
+                    showDeleteAction={false}
+                  />
+                </Col>
+              ))}
+            </Row>
+          )}
+        </section>
       </Container>
     </main>
   );

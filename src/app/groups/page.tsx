@@ -12,15 +12,16 @@ const Groups = async () => {
   });
   if (!user) redirect('/auth/signin');
 
-  const [memberships, invites] = await Promise.all([
-    prisma.studyGroupMember.findMany({
-      where: { userId: user.id },
-      include: {
-        group: {
-          include: { _count: { select: { members: true } } },
-        },
+  const [groups, invites] = await Promise.all([
+    prisma.studyGroup.findMany({
+      where: {
+        OR: [
+          { ownerId: user.id },
+          { members: { some: { userId: user.id } } },
+        ],
       },
-      orderBy: { joinedAt: 'desc' },
+      include: { _count: { select: { members: true } } },
+      orderBy: { createdAt: 'desc' },
     }),
     prisma.studyGroupInvite.findMany({
       where: {
@@ -35,13 +36,6 @@ const Groups = async () => {
       orderBy: { createdAt: 'desc' },
     }),
   ]);
-
-  const groups = memberships.map(({ group }) => ({
-    id: group.id,
-    name: group.name,
-    description: group.description,
-    _count: group._count,
-  }));
 
   return <GroupsPageClient groups={groups} invites={invites} />;
 };

@@ -2,6 +2,7 @@
 
 import { signIn } from 'next-auth/react'; // v5 compatible
 import { useForm } from 'react-hook-form';
+import { useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as Yup from 'yup';
 import { Card, Col, Container, Button, Form, Row } from 'react-bootstrap';
@@ -16,6 +17,7 @@ type SignUpForm = {
 
 /** The sign up page. */
 const SignUp = () => {
+  const [signupError, setSignupError] = useState<string | null>(null);
   const validationSchema = Yup.object().shape({
     email: Yup.string().required('Email is required').email('Email is invalid'),
     password: Yup.string()
@@ -37,8 +39,12 @@ const SignUp = () => {
   });
 
   const onSubmit = async (data: SignUpForm) => {
-    // console.log(JSON.stringify(data, null, 2));
-    await createUser(data);
+    setSignupError(null);
+    const result = await createUser(data);
+    if (!result.success) {
+      setSignupError('An account with this email already exists. Sign in instead.');
+      return;
+    }
     await signIn('credentials', { callbackUrl: '/', ...data });
   };
 
@@ -51,6 +57,11 @@ const SignUp = () => {
             <Card>
               <Card.Body>
                 <Form onSubmit={handleSubmit(onSubmit)}>
+                  {signupError && (
+                    <div className="alert alert-danger" role="alert">
+                      {signupError} <a href="/auth/signin">Sign in</a>
+                    </div>
+                  )}
                   <Form.Group className="form-group">
                     <Form.Label>Email</Form.Label>
                     <input

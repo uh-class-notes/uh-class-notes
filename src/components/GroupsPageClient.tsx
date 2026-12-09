@@ -42,7 +42,7 @@ const GroupsPageClient = ({ groups, invites }: GroupsPageClientProps) => {
       setError(result.message);
       return;
     }
-    window.location.href = `/groups/${result.groupId}`;
+    window.location.href = '/groups';
   }
 
   async function handleInviteResponse(formData: FormData) {
@@ -61,9 +61,6 @@ const GroupsPageClient = ({ groups, invites }: GroupsPageClientProps) => {
           </Col>
         </Row>
         <Row className="p-3 mb-4" style={{ backgroundColor: 'rgb(224, 224, 224)' }}>
-          <Col className="text-center">
-            Group List
-          </Col>
           <Col
             className="text-center"
             style={{ cursor: 'pointer' }}
@@ -113,26 +110,46 @@ const GroupsPageClient = ({ groups, invites }: GroupsPageClientProps) => {
         <Modal.Header closeButton>
           <Modal.Title>Create Group</Modal.Title>
         </Modal.Header>
-        <Form action={handleCreate}>
+        <form action={handleCreate}>
           <Modal.Body>
             {error && <div className="alert alert-danger">{error}</div>}
-            <Form.Group className="mb-3" controlId="groupName">
-              <Form.Label>Group Name</Form.Label>
-              <Form.Control name="name" type="text" placeholder="Enter group name" required />
-            </Form.Group>
-            <Form.Group className="mb-3" controlId="groupDescription">
-              <Form.Label>Description</Form.Label>
-              <Form.Control name="description" as="textarea" rows={3} placeholder="Enter group description" />
-            </Form.Group>
-            <Form.Group className="mb-3" controlId="groupInvites">
-              <Form.Label>Invite emails</Form.Label>
-              <Form.Control
+            <div className="mb-3">
+              <label className="form-label" htmlFor="groupName">
+                Group Name
+              </label>
+              <input
+                id="groupName"
+                className="form-control"
+                name="name"
+                type="text"
+                placeholder="Enter group name"
+                required
+              />
+            </div>
+            <div className="mb-3">
+              <label className="form-label" htmlFor="groupDescription">
+                Description
+              </label>
+              <textarea
+                id="groupDescription"
+                className="form-control"
+                name="description"
+                rows={3}
+                placeholder="Enter group description"
+              />
+            </div>
+            <div className="mb-3">
+              <label className="form-label" htmlFor="groupInvites">
+                Invite emails
+              </label>
+              <textarea
+                id="groupInvites"
+                className="form-control"
                 name="invites"
-                as="textarea"
                 rows={2}
                 placeholder="person@example.com, another@example.com"
               />
-            </Form.Group>
+            </div>
           </Modal.Body>
           <Modal.Footer>
             <Button variant="secondary" onClick={() => setShowCreate(false)}>
@@ -142,7 +159,7 @@ const GroupsPageClient = ({ groups, invites }: GroupsPageClientProps) => {
               Create Group
             </Button>
           </Modal.Footer>
-        </Form>
+        </form>
       </Modal>
 
       <Modal show={showInvites} onHide={() => setShowInvites(false)} centered>
