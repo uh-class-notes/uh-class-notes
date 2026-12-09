@@ -23,14 +23,15 @@ enum NoteVisibility {
 }
 
 model User {
-  id           Int          @id @default(autoincrement())
-  email        String       @unique
-  password     String
-  role         Role         @default(USER)
-  savedClasses SavedClass[]
-  notes        NoteData[]
-  noteVotes    NoteVote[]
+  id            Int            @id @default(autoincrement())
+  email         String         @unique
+  password      String
+  role          Role           @default(USER)
+  savedClasses  SavedClass[]
+  notes         NoteData[]
+  noteVotes     NoteVote[]
   noteBookmarks NoteBookmark[]
+  noteReports   NoteReport[]
 }
 
 model Offering {
@@ -115,7 +116,8 @@ model NoteData {
   textContent  String?
   user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   votes        NoteVote[]
-  bookmarks NoteBookmark[]
+  bookmarks    NoteBookmark[]
+  reports      NoteReport[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])
@@ -133,6 +135,19 @@ model NoteVote {
 }
 
 model NoteBookmark {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  noteId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note      NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId])
+  @@index([userId])
+}
+
+model NoteReport {
   id        Int      @id @default(autoincrement())
   userId    Int
   noteId    Int

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import DeleteNoteButton from '@/components/DeleteNoteButton';
 import VoteButton from '@/components/VoteButton';
 import BookMark from '@/components/BookMark';
+import ReportButton from '@/components/ReportButton';
 
 type NoteCardProps = {
   id: number;
@@ -26,6 +27,9 @@ type NoteCardProps = {
   hasVoted?: boolean;
   bookmarked?: boolean;
   showBookmark?: boolean;
+  reportCount?: number;
+  hasReported?: boolean;
+  showReportCount?: boolean;
 };
 
 function formatNoteDate(date: Date | null) {
@@ -60,6 +64,9 @@ const NoteCard = ({
   hasVoted = false,
   bookmarked = false,
   showBookmark = true,
+  reportCount = 0,
+  hasReported = false,
+  showReportCount = false,
 }: NoteCardProps) => {
   const wasEdited =
     updatedAt !== null &&
@@ -196,13 +203,12 @@ const NoteCard = ({
               : ''}
           </div>
           <div className="position-relative" style={{ zIndex: 2 }}>
-            <button
-              type="button"
-              className="btn btn-sm btn-link text-decoration-none p-0 text-muted"
-              aria-label={`Report ${title}`}
-            >
-              Report
-            </button>
+            <ReportButton
+              noteId={id}
+              initialCount={reportCount}
+              initialReported={hasReported}
+              showCount={showReportCount}
+            />
           </div>
         </div>
       </div>
