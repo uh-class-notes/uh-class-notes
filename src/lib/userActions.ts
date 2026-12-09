@@ -2,6 +2,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { hash } from 'bcrypt';
+import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { sendVerificationEmail } from './email-delivery';
 import { isHawaiiEduEmail, normalizeEmailAddress } from './email-validation';
@@ -42,19 +43,32 @@ export async function createUser(credentials: {
         where: { userId: existingUser.id },
       })
     : null;
-  const userId =
-    existingUser?.id ??
-    (
-      await prisma.user.create({
+  let userId = existingUser?.id;
+  const isNewUser = !existingUser;
+
+  if (!userId) {
+    try {
+      const newUser = await prisma.user.create({
         data: {
           email,
           password: await hash(credentials.password, 10),
           emailVerifiedAt: null,
         },
         select: { id: true },
-      })
-    ).id;
-  const isNewUser = !existingUser;
+      });
+      userId = newUser.id;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new Error(
+          'An account with this email already exists. Please sign in.',
+        );
+      }
+      throw error;
+    }
+  }
 
   const token = randomBytes(32).toString('hex');
   const tokenHash = createHash('sha256').update(token).digest('hex');
@@ -91,7 +105,10 @@ export async function createUser(credentials: {
   }
 }
 
-export async function changePassword(credentials: { email: string; password: string }) {
+export async function changePassword(credentials: {
+  email: string;
+  password: string;
+}) {
   const password = await hash(credentials.password, 10);
   await prisma.user.update({
     where: { email: credentials.email },
