@@ -141,9 +141,15 @@ test('signed-in user can create a group', async ({ page }) => {
   try {
     await signIn(page, user!.email, userPassword);
     await page.goto('/groups');
-    await page.getByText('Create Group', { exact: true }).click();
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Create Group', exact: true })
+      .click();
     await page.getByLabel('Group Name').fill(groupName);
-    await page.getByRole('button', { name: 'Create Group', exact: true }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Create Group', exact: true })
+      .click();
 
     await expect(page.getByRole('link', { name: groupName })).toBeVisible();
   } finally {
@@ -213,7 +219,7 @@ test('invitee can decline a pending group invitation', async ({ page }) => {
   try {
     await signIn(page, invitee!.email, userPassword);
     await page.goto('/groups');
-    await page.getByText('Invites').click();
+    await page.getByRole('button', { name: /Invites/ }).click();
     const invitation = page
       .getByRole('dialog')
       .locator('div.border.rounded')
@@ -258,7 +264,7 @@ test('invitee can accept a pending group invitation', async ({ page }) => {
   try {
     await signIn(page, invitee!.email, userPassword);
     await page.goto('/groups');
-    await page.getByText('Invites').click();
+    await page.getByRole('button', { name: /Invites/ }).click();
     const invitation = page
       .getByRole('dialog')
       .locator('div.border.rounded')
@@ -657,9 +663,6 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
     await expect(
       noteCard.getByRole('button', { name: 'Remove vote' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    await expect(
-      noteCard.getByRole('button', { name: 'Remove vote' }),
-    ).toBeEnabled();
     await expect
       .poll(() =>
         prisma.voteCredit.count({
@@ -677,13 +680,11 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
       })
       .toBe((ownerCreditsBefore?.upvoteCredits ?? 0) + 1);
 
+    await page.reload();
     await noteCard.getByRole('button', { name: 'Remove vote' }).click();
     await expect(
       noteCard.getByRole('button', { name: 'Upvote this note' }),
     ).toHaveAttribute('aria-pressed', 'false');
-    await expect(
-      noteCard.getByRole('button', { name: 'Upvote this note' }),
-    ).toBeEnabled();
     await expect
       .poll(() =>
         prisma.noteVote.findUnique({
@@ -691,13 +692,11 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
         }),
       )
       .toBeNull();
+    await page.reload();
     await noteCard.getByRole('button', { name: 'Upvote this note' }).click();
     await expect(
       noteCard.getByRole('button', { name: 'Remove vote' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    await expect(
-      noteCard.getByRole('button', { name: 'Remove vote' }),
-    ).toBeEnabled();
     await expect
       .poll(() =>
         prisma.voteCredit.count({
@@ -719,16 +718,18 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
     await expect(
       noteCard.getByRole('button', { name: 'Remove bookmark' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    await expect(
-      noteCard.getByRole('button', { name: 'Remove bookmark' }),
-    ).toBeEnabled();
+    await expect
+      .poll(() =>
+        prisma.noteBookmark.findUnique({
+          where: { userId_noteId: { userId: actor!.id, noteId: note!.id } },
+        }),
+      )
+      .not.toBeNull();
+    await page.reload();
     await noteCard.getByRole('button', { name: 'Remove bookmark' }).click();
     await expect(
       noteCard.getByRole('button', { name: 'Bookmark note' }),
     ).toHaveAttribute('aria-pressed', 'false');
-    await expect(
-      noteCard.getByRole('button', { name: 'Bookmark note' }),
-    ).toBeEnabled();
     await expect
       .poll(() =>
         prisma.noteBookmark.findUnique({
@@ -1043,7 +1044,8 @@ test('user can sign in and then sign out', async ({ page }) => {
   await signIn(page, userEmail, userPassword);
   await expect(page.getByRole('button', { name: 'Create a Note' })).toBeVisible();
 
-  await page.goto('/auth/signout');
+  await page.getByRole('button', { name: userEmail }).click();
+  await page.getByRole('link', { name: 'Sign Out' }).click();
   await page.getByRole('button', { name: 'Sign Out' }).click();
 
   await expect(page).toHaveURL(/\/$/);

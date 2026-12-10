@@ -61,22 +61,28 @@ const GroupsPageClient = ({ groups, invites }: GroupsPageClientProps) => {
           </Col>
         </Row>
         <Row className="p-3 mb-4" style={{ backgroundColor: 'rgb(224, 224, 224)' }}>
-          <Col
-            className="text-center"
-            style={{ cursor: 'pointer' }}
-            onClick={() => setShowInvites(true)}
-          >
-            Invites <Envelope className="m-1" />
-            {invites.length > 0 && (
-              <span className="badge bg-primary ms-1">{invites.length}</span>
-            )}
+          <Col className="text-center">
+            <Button
+              type="button"
+              variant="link"
+              className="text-dark text-decoration-none"
+              onClick={() => setShowInvites(true)}
+            >
+              Invites <Envelope className="m-1" />
+              {invites.length > 0 && (
+                <span className="badge bg-primary ms-1">{invites.length}</span>
+              )}
+            </Button>
           </Col>
-          <Col
-            className="text-center"
-            style={{ cursor: 'pointer' }}
-            onClick={() => setShowCreate(true)}
-          >
-            Create Group
+          <Col className="text-center">
+            <Button
+              type="button"
+              variant="link"
+              className="text-dark text-decoration-none"
+              onClick={() => setShowCreate(true)}
+            >
+              Create Group
+            </Button>
           </Col>
         </Row>
 

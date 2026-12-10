@@ -30,7 +30,7 @@ const NavBar: React.FC = () => {
                 <Nav.Link id="your-notes-nav" href="/yournote" active={pathName === '/yournote'}>
                   Your Notes
                 </Nav.Link>
-                <Nav.Link id="your-notes-nav" href="/groups" active={pathName === '/groups'}>
+                <Nav.Link id="groups-nav" href="/groups" active={pathName === '/groups'}>
                   Groups
                 </Nav.Link>
                 <Nav.Link id="create-notes-nav" href="/create" active={pathName === '/create'}>
@@ -53,7 +53,7 @@ const NavBar: React.FC = () => {
                 </NavDropdown.Item>
                 <NavDropdown.Item
                   id="login-dropdown-sign-out"
-                  href="/api/auth/signout"
+                  href="/auth/signout"
                 >
                   <BoxArrowRight />
                   Sign Out

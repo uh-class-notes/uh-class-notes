@@ -273,7 +273,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
         </Row>
 
         <Row className="px-0 g-0">
-          <Col xs={2}>
+          <Col xs={12} lg={3}>
             <Filter
               options={classFilterOptions}
               showExtras
@@ -283,7 +283,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
             />
           </Col>
 
-          <Col xs={10} className="px-4">
+          <Col xs={12} lg={9} className="px-4">
             <NoteSort />
             {notes.length === 0 ? (
               <div className="text-center">

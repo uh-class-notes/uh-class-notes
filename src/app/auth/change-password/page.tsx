@@ -67,7 +67,7 @@ const ChangePassword = () => {
     <main>
       <Container>
         <Row className="justify-content-center">
-          <Col xs={5}>
+          <Col xs={12} sm={8} md={6} lg={5}>
             <h1 className="text-center">Change Password</h1>
             <Card>
               <Card.Body>
@@ -78,7 +78,7 @@ const ChangePassword = () => {
                 )}
                 <Form onSubmit={handleSubmit(onSubmit)}>
                   <Form.Group className="form-group">
-                    <Form.Label>Old Passord</Form.Label>
+                    <Form.Label>Old Password</Form.Label>
                     <input
                       type="password"
                       {...register('oldpassword')}
