@@ -46,6 +46,8 @@ jobs:
         run: npx prisma generate
       - name: Run database migrations
         run: npx prisma migrate deploy
+      - name: Seed E2E database
+        run: npm run seed:e2e
       - name: Verify database connection
         run: npx prisma db execute --stdin <<< "SELECT COUNT(*) FROM \"User\";"
       - name: Run ESLint
