@@ -12,12 +12,14 @@ type Props = {
 export default function BookmarkButton({ noteId, initialBookmarked }: Props) {
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
   const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState('');
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
     const previousBookmarked = bookmarked;
+    setError('');
 
     // optimistic update
     setBookmarked((b) => !b);
@@ -25,28 +27,44 @@ export default function BookmarkButton({ noteId, initialBookmarked }: Props) {
       try {
         const result = await toggleNoteBookmark(noteId);
         setBookmarked(result.bookmarked);
-      } catch {
+      } catch (actionError) {
         setBookmarked(previousBookmarked); // rollback
+        setError(
+          actionError instanceof Error
+            ? actionError.message
+            : 'Could not update bookmark.',
+        );
       }
     });
   };
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      disabled={isPending}
-      className="btn btn-link p-0 text-dark d-inline-flex align-items-center justify-content-center"
-      aria-pressed={bookmarked}
-      aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark note'}
-      title={bookmarked ? 'Remove bookmark' : 'Bookmark note'}
-      style={{ width: '24px', height: '24px' }}
-    >
-      {bookmarked ? (
-        <BookmarkFill style={{ width: '16px', height: '16px' }} />
-      ) : (
-        <Bookmark style={{ width: '16px', height: '16px' }} />
+    <span className="d-inline-flex flex-column align-items-center">
+      <button
+        type="button"
+        onClick={handleClick}
+        disabled={isPending}
+        className="btn btn-link p-0 text-dark d-inline-flex align-items-center justify-content-center"
+        aria-pressed={bookmarked}
+        aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark note'}
+        title={bookmarked ? 'Remove bookmark' : 'Bookmark note'}
+        style={{ width: '24px', height: '24px' }}
+      >
+        {bookmarked ? (
+          <BookmarkFill style={{ width: '16px', height: '16px' }} />
+        ) : (
+          <Bookmark style={{ width: '16px', height: '16px' }} />
+        )}
+      </button>
+      {error && (
+        <span
+          className="text-danger text-center"
+          role="alert"
+          style={{ fontSize: '11px', maxWidth: '120px', overflowWrap: 'anywhere' }}
+        >
+          {error}
+        </span>
       )}
-    </button>
+    </span>
   );
 }
