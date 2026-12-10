@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Col, Container, Row } from 'react-bootstrap';
 import NoteCard from '@/components/NoteCard';
 import NoteSearch from '@/components/NoteSearch';
-import Filter from '@/components/Filter';
+import Filter, { NoteSort } from '@/components/Filter';
 import { auth } from '@/lib/auth';
 import { getNoteImage } from '@/lib/noteImage';
 import { prisma } from '@/lib/prisma';
@@ -32,6 +32,7 @@ type NotesPageProps = {
     bookmarked?: string;
     classes?: string | string[];
     hiddenClasses?: string | string[];
+    sort?: string;
   }>;
 };
 
@@ -48,8 +49,10 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
     bookmarked,
     classes,
     hiddenClasses,
+    sort: requestedSort,
   } = await searchParams;
   const classView = requestedClassView === 'saved' ? 'saved' : 'search';
+  const sortBy = requestedSort === 'upvotes' ? 'upvotes' : 'time';
   const showBookmarkedOnly = bookmarked === 'true';
   const addedClasses = parseNoteClassFilters(
     classes === undefined ? [] : Array.isArray(classes) ? classes : [classes],
@@ -186,7 +189,14 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
             bookmarkFilter,
           ],
         },
-        orderBy: { id: 'desc' },
+        orderBy:
+          sortBy === 'upvotes'
+            ? [
+                { votes: { _count: 'desc' } },
+                { createdAt: 'desc' },
+                { id: 'desc' },
+              ]
+            : [{ createdAt: 'desc' }, { id: 'desc' }],
         include: { _count: { select: { reports: true } } },
       });
 
@@ -274,6 +284,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
           </Col>
 
           <Col xs={10} className="px-4">
+            <NoteSort />
             {notes.length === 0 ? (
               <div className="text-center">
                 <p>

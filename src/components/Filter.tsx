@@ -654,4 +654,36 @@ const NoteFilters = ({
   );
 };
 
+export const NoteSort = () => {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const sortBy = searchParams.get('sort') === 'upvotes' ? 'upvotes' : 'time';
+
+  const updateSort = (value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('sort', value);
+    router.replace(`${pathname}?${params.toString()}`);
+  };
+
+  return (
+    <div className="d-flex align-items-center justify-content-end gap-2 mb-3">
+      <label className="form-label mb-0" htmlFor="note-sort">
+        Sort by
+      </label>
+      <select
+        id="note-sort"
+        aria-label="Sort by"
+        className="form-select form-select-sm"
+        style={{ width: '12rem' }}
+        value={sortBy}
+        onChange={(event) => updateSort(event.target.value)}
+      >
+        <option value="time">Newest first</option>
+        <option value="upvotes">Most upvotes</option>
+      </select>
+    </div>
+  );
+};
+
 export default NoteFilters;
