@@ -5,6 +5,10 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma'; // ← use the shared client
 
 export async function toggleNoteBookmark(noteId: number) {
+  if (!Number.isSafeInteger(noteId) || noteId < 1) {
+    throw new Error('Invalid note.');
+  }
+
   const session = await auth();
   if (!session?.user?.email) {
     throw new Error('You must be signed in to bookmark a note.');

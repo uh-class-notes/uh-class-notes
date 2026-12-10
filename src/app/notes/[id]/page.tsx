@@ -37,6 +37,7 @@ const NoteDetailPage = async ({
     if (!owner || owner.id !== note.userId) notFound();
   }
   const image = getNoteImage(note.fileData, note.fileMimeType, note.imageUrl);
+  const isPdf = note.fileName?.toLowerCase().endsWith('.pdf');
 
   return (
     <main className="container py-4">
@@ -74,17 +75,27 @@ const NoteDetailPage = async ({
             </div>
           )}
 
-          {image && (
+          {isPdf ? (
+            <iframe
+              src={`/api/notes/${note.id}/file`}
+              title={`${note.title} PDF`}
+              className="border border-dark rounded mb-4"
+              style={{ width: '100%', height: '600px' }}
+            />
+          ) : image ? (
             <img
               src={image}
               alt={`${note.title} image`}
               className="img-fluid mb-4"
             />
-          )}
+          ) : null}
 
           {note.fileName && (
             <div>
-              <a href={`/api/notes/${note.id}/file`} download={note.fileName}>
+              <a
+                href={`/api/notes/${note.id}/file?download=1`}
+                download={note.fileName}
+              >
                 Download {note.fileName}
               </a>
             </div>

@@ -2,7 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
@@ -43,9 +43,10 @@ export async function GET(
     /[!'()*]/g,
     (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
   );
+  const download = new URL(request.url).searchParams.get('download') === '1';
   return new Response(Buffer.from(note.fileData), {
     headers: {
-      'Content-Disposition': `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`,
+      'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`,
       'Content-Type': note.fileMimeType,
       'X-Content-Type-Options': 'nosniff',
     },
