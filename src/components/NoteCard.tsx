@@ -73,6 +73,7 @@ const NoteCard = ({
     updatedAt !== null &&
     (createdAt === null || updatedAt.getTime() > createdAt.getTime());
   const fileType = fileName?.split('.').pop()?.toUpperCase() ?? 'FILE';
+  const isPdf = fileName?.toLowerCase().endsWith('.pdf');
 
   return (
     <article
@@ -119,6 +120,7 @@ const NoteCard = ({
           borderRadius: '6px',
           overflow: 'hidden',
           backgroundColor: '#f8f9fa',
+          position: 'relative',
         }}
       >
         <Link
@@ -127,7 +129,19 @@ const NoteCard = ({
           aria-label={`View ${title}`}
         />
 
-        {image ? (
+        {isPdf ? (
+          <iframe
+            src={`/api/notes/${id}/file`}
+            title={`${title} PDF preview`}
+            className="border-0"
+            style={{
+              width: '100%',
+              height: '100%',
+              position: 'relative',
+              zIndex: 2,
+            }}
+          />
+        ) : image ? (
           <Image
             src={image}
             alt={title}
