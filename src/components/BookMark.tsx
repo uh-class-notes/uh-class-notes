@@ -31,12 +31,17 @@ export default function BookmarkButton({ noteId, initialBookmarked }: Props) {
       type="button"
       onClick={handleClick}
       disabled={isPending}
-      className="btn btn-link p-0 text-dark"
+      className="btn btn-link p-0 text-dark d-inline-flex align-items-center justify-content-center"
       aria-pressed={bookmarked}
       aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark note'}
       title={bookmarked ? 'Remove bookmark' : 'Bookmark note'}
+      style={{ width: '24px', height: '24px' }}
     >
-      {bookmarked ? <BookmarkFill /> : <Bookmark />}
+      {bookmarked ? (
+        <BookmarkFill style={{ width: '16px', height: '16px' }} />
+      ) : (
+        <Bookmark style={{ width: '16px', height: '16px' }} />
+      )}
     </button>
   );
 }

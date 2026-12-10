@@ -1,9 +1,9 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from 'react-bootstrap';
-import { Trash3 } from 'react-bootstrap-icons';
+import { Bookmark, BookmarkFill, Trash3 } from 'react-bootstrap-icons';
 import { formatCourseNumber, formatSectionNumber } from '@/lib/class-format';
 import type { NoteFilterOptions } from '@/lib/noteFilters';
 import type {
@@ -22,7 +22,6 @@ import {
 
 type NoteFiltersProps = {
   options: NoteFilterOptions;
-  showExtras?: boolean;
   horizontal?: boolean;
   classSelection?: boolean;
   savedClasses?: SavedNoteClassFilter[];
@@ -31,7 +30,6 @@ type NoteFiltersProps = {
 
 const NoteFilters = ({
   options,
-  showExtras = false,
   horizontal = false,
   classSelection = false,
   savedClasses = [],
@@ -58,8 +56,6 @@ const NoteFilters = ({
   const selectedClasses = searchParams.getAll('classes');
   const hiddenClasses = searchParams.getAll('hiddenClasses');
   const hiddenClassSet = new Set(hiddenClasses);
-  const queryString = searchParams.toString();
-  const currentProfessor = searchParams.get('professor') ?? '';
   const parsedSelectedClasses = parseNoteClassFilters(selectedClasses);
   const savedClassEntries = isAuthenticated
     ? savedClasses
@@ -130,12 +126,6 @@ const NoteFilters = ({
       );
   const controlClass = horizontal ? 'col-12 col-sm-6 col-lg' : 'mb-3';
   const selectClass = horizontal ? 'form-select form-select-sm' : 'form-select';
-  const [professor, setProfessor] = useState(
-    searchParams.get('professor') ?? '',
-  );
-  const [bookmarked, setBookmarked] = useState(
-    searchParams.get('bookmarked') === 'true',
-  );
   const [classActionError, setClassActionError] = useState('');
 
   const updateParams = (updates: Record<string, string>) => {
@@ -314,15 +304,6 @@ const NoteFilters = ({
     router.refresh();
   };
 
-  // Debounce professor input
-  useEffect(() => {
-    if (professor.trim() === currentProfessor) return;
-
-    const timeout = setTimeout(() => {
-      updateParams({ professor: professor.trim() });
-    }, 300);
-    return () => clearTimeout(timeout);
-  }, [professor, currentProfessor, queryString]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -338,13 +319,13 @@ const NoteFilters = ({
       {classSelection && (
         <div
           className="btn-group w-100 mb-3"
-          role="group"
-          aria-label="Class filter view"
-        >
+            role="group"
+            aria-label="Class filter view"
+          >
           <Button
             type="button"
             size="sm"
-            variant={classPanel === 'search' ? 'primary' : 'outline-primary'}
+            variant={classPanel === 'search' ? 'green' : 'outline-green'}
             aria-pressed={classPanel === 'search'}
             onClick={() => updateParams({ classView: 'search' })}
           >
@@ -353,13 +334,13 @@ const NoteFilters = ({
           <Button
             type="button"
             size="sm"
-            variant={classPanel === 'selected' ? 'primary' : 'outline-primary'}
+            variant={classPanel === 'selected' ? 'green' : 'outline-green'}
             aria-pressed={classPanel === 'selected'}
             onClick={() => updateParams({ classView: 'saved' })}
           >
             Saved
           </Button>
-        </div>
+          </div>
       )}
 
       {(!classSelection || classPanel === 'search') && (
@@ -507,7 +488,7 @@ const NoteFilters = ({
           {classSelection && (
             <div className={`d-flex gap-2 ${horizontal ? 'col-12' : 'mb-3'}`}>
               <button
-                className="btn btn-outline-primary btn-sm"
+                className="btn btn-outline-green btn-sm flex-fill"
                 type="button"
                 onClick={() =>
                   updateParams({
@@ -523,7 +504,7 @@ const NoteFilters = ({
                 Display
               </button>
               <button
-                className="btn btn-primary btn-sm"
+                className="btn btn-green btn-sm flex-fill"
                 type="button"
                 disabled={
                   !year ||
@@ -621,36 +602,68 @@ const NoteFilters = ({
         </fieldset>
       )}
 
-      {showExtras && (
-        <>
-          <input
-            type="text"
-            placeholder="Search by professor..."
-            aria-label="Search by professor"
-            className="form-control mb-4"
-            value={professor}
-            onChange={(event) => setProfessor(event.target.value)}
-          />
-
-          <div className="form-check mb-4">
-            <input
-              type="checkbox"
-              className="form-check-input"
-              id="bookmarked"
-              checked={bookmarked}
-              onChange={(event) => {
-                const checked = event.target.checked;
-                setBookmarked(checked);
-                updateParams({ bookmarked: checked ? 'true' : '' });
-              }}
-            />
-            <label className="form-check-label" htmlFor="bookmarked">
-              Bookmarked
-            </label>
-          </div>
-        </>
-      )}
     </>
+  );
+};
+
+export const NoteSort = ({ count }: { count?: number }) => {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const sortBy = searchParams.get('sort') === 'upvotes' ? 'upvotes' : 'time';
+  const bookmarked = searchParams.get('bookmarked') === 'true';
+
+  const updateParam = (key: string, value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) {
+      params.set(key, value);
+    } else {
+      params.delete(key);
+    }
+    router.replace(`${pathname}?${params.toString()}`);
+  };
+
+  const updateSort = (value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('sort', value);
+    router.replace(`${pathname}?${params.toString()}`);
+  };
+
+  return (
+    <div className="d-flex align-items-center justify-content-between gap-3 mb-3">
+      {typeof count === 'number' && (
+        <span className="text-muted small">
+          {count} {count === 1 ? 'note' : 'notes'}
+        </span>
+      )}
+      <div className="d-flex align-items-center gap-2 ms-auto">
+        <Button
+          type="button"
+          size="sm"
+          variant={bookmarked ? 'green' : 'outline-green'}
+          aria-pressed={bookmarked}
+          title={bookmarked ? 'Show all notes' : 'Show bookmarked notes'}
+          onClick={() => updateParam('bookmarked', bookmarked ? '' : 'true')}
+        >
+          {bookmarked ? <BookmarkFill /> : <Bookmark />}
+          <span className="ms-2">Bookmarks</span>
+        </Button>
+        <label className="form-label mb-0 text-nowrap" htmlFor="note-sort">
+          Sort by
+        </label>
+        <select
+          id="note-sort"
+          aria-label="Sort by"
+          className="form-select form-select-sm"
+          style={{ width: '12rem' }}
+          value={sortBy}
+          onChange={(event) => updateSort(event.target.value)}
+        >
+          <option value="time">Newest first</option>
+          <option value="upvotes">Most upvotes</option>
+        </select>
+      </div>
+    </div>
   );
 };
 

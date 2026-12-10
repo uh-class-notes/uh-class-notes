@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { getNoteImage } from '@/lib/noteImage';
 import { formatCourseNumber } from '@/lib/class-format';
-import Filter from '@/components/Filter';
+import Filter, { NoteSort } from '@/components/Filter';
 import { buildNoteFilterWhere, getNoteFilterOptions } from '@/lib/noteFilters';
 
 type YourNotesPageProps = {
@@ -17,12 +17,14 @@ type YourNotesPageProps = {
     subjcode?: string;
     crsenumb?: string;
     section?: string;
+    sort?: string;
   }>;
 };
 
 const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
-  const { course, year, semester, subjcode, crsenumb, section } =
+  const { course, year, semester, subjcode, crsenumb, section, sort } =
     await searchParams;
+  const sortBy = sort === 'upvotes' ? 'upvotes' : 'time';
   const user = await loggedInProtectedPage();
 
   const dbUser = await prisma.user.findUniqueOrThrow({
@@ -62,7 +64,14 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
       ...courseFilter,
       ...noteFilterWhere,
     },
-    orderBy: { id: 'desc' },
+    orderBy:
+      sortBy === 'upvotes'
+        ? [
+            { votes: { _count: 'desc' } },
+            { createdAt: 'desc' },
+            { id: 'desc' },
+          ]
+        : [{ createdAt: 'desc' }, { id: 'desc' }],
   });
   const noteIds = notes.map((note) => note.id);
   const [voteCounts, userVotes] = await Promise.all([
@@ -108,6 +117,12 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
       <Row className="mb-4">
         <Col>
           <Filter options={filterOptions} horizontal />
+        </Col>
+      </Row>
+
+      <Row>
+        <Col>
+          <NoteSort />
         </Col>
       </Row>
 

@@ -3,37 +3,43 @@
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-const NoteSearch = () => {
+type NoteSearchProps = {
+  combined?: boolean;
+};
+
+const NoteSearch = ({ combined = false }: NoteSearchProps) => {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const currentCourse = searchParams.get('course') ?? '';
-  const [query, setQuery] = useState(currentCourse);
+  const paramName = combined ? 'search' : 'course';
+  const currentQuery = searchParams.get(paramName) ?? '';
+  const [query, setQuery] = useState(currentQuery);
 
   useEffect(() => {
     const normalizedQuery = query.trim();
-    if (normalizedQuery === currentCourse) return;
+    if (normalizedQuery === currentQuery) return;
 
     const timeout = setTimeout(() => {
       const params = new URLSearchParams(searchParams.toString());
       if (normalizedQuery) {
-        params.set('course', normalizedQuery);
+        params.set(paramName, normalizedQuery);
       } else {
-        params.delete('course');
+        params.delete(paramName);
       }
       const nextQuery = params.toString();
       router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname);
     }, 300);
     return () => clearTimeout(timeout);
-  }, [currentCourse, pathname, query, router, searchParams]);
+  }, [currentQuery, paramName, pathname, query, router, searchParams]);
 
   return (
     <input
       type="text"
-      placeholder="Class name..."
-      className="form-control mb-4"
+      placeholder={combined ? 'Search by class or professor...' : 'Class name...'}
+      aria-label={combined ? 'Search by class or professor' : 'Search for a class'}
+      className="form-control mb-0"
       value={query}
-      onChange={(e) => setQuery(e.target.value)}
+      onChange={(event) => setQuery(event.target.value)}
     />
   );
 };
