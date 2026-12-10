@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { parsePdfScheduleInfo } from '../src/lib/pdfSchedule';
 import {
   formatCourseNumber,
   formatSectionNumber,
@@ -12,6 +14,55 @@ test('formats padded course numbers without truncating three-digit values', () =
   expect(formatSectionNumber('002')).toBe('2');
   expect(formatSectionNumber('010')).toBe('10');
   expect(formatSectionNumber('A02')).toBe('A02');
+});
+
+test('PDF schedule parser extracts CRNs and semester', () => {
+  const schedule = 'My Pathway Registration: Fall 2099\nCRN: 99999\nCRN: 99999';
+  expect(parsePdfScheduleInfo(schedule)).toEqual({
+    crns: ['99999'],
+    year: 2099,
+    semester: 'Fall',
+    termCode: '10',
+  });
+});
+
+test('PDF upload imports seeded CRNs into Saved view', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  const pageOne = pdf.addPage([612, 792]);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  pageOne.drawText('My Pathway Registration: Fall 2099', {
+    x: 50,
+    y: 740,
+    size: 18,
+    font,
+  });
+  pageOne.drawText('CRN: 99999', {
+    x: 50,
+    y: 700,
+    size: 14,
+    font,
+  });
+  const pdfBytes = await pdf.save();
+
+  await page.goto('/notes?classView=saved');
+  const importPanel = page.locator('details').filter({
+    has: page.getByText('Import classes from PDF'),
+  });
+  await importPanel.locator('summary').click();
+  await expect(importPanel).toHaveAttribute('open', '');
+
+  await importPanel.locator('input[type="file"]').setInputFiles({
+    name: 'registration.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(pdfBytes),
+  });
+  await importPanel
+    .getByRole('button', { name: 'Add classes from PDF' })
+    .click();
+
+  await expect(page).toHaveURL(/classView=saved/);
+  await expect(page.getByText('1 class found in the PDF.')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /E2E 101.*1/ })).toBeChecked();
 });
 
 test('subject filters apply only after pressing Display', async ({
