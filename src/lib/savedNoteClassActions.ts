@@ -4,6 +4,11 @@ import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import type { NoteClassFilter } from '@/lib/noteClassFilters';
+import { formatSemesterName } from '@/lib/class-format';
+import { PDFParse } from 'pdf-parse';
+import { parsePdfScheduleInfo } from '@/lib/pdfSchedule';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 async function getCurrentUserId() {
   const session = await auth();
@@ -120,6 +125,111 @@ export async function addSavedNoteClass(selection: NoteClassFilter) {
 
   revalidatePath('/notes');
   return { success: true as const };
+}
+
+export async function importSavedNoteClassesFromPdf(formData: FormData) {
+  const file = formData.get('schedulePdf');
+  if (!(file instanceof File)) {
+    return { success: false as const, message: 'Choose a PDF registration file.' };
+  }
+  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    return { success: false as const, message: 'Upload a PDF registration file.' };
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    return { success: false as const, message: 'The PDF must be 10 MB or smaller.' };
+  }
+
+  let text = '';
+  const workerPath = path.join(
+    process.cwd(),
+    'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
+  );
+  PDFParse.setWorker(pathToFileURL(workerPath).href);
+  const parser = new PDFParse({ data: Buffer.from(await file.arrayBuffer()) });
+  try {
+    const result = await parser.getText();
+    text = result.text;
+  } catch (error) {
+    console.error('PDF schedule import failed:', error);
+    return { success: false as const, message: 'Unable to read this PDF.' };
+  } finally {
+    await parser.destroy();
+  }
+
+  const scheduleInfo = parsePdfScheduleInfo(text);
+  const crns = scheduleInfo.crns;
+  if (crns.length === 0) {
+    return { success: false as const, message: 'No CRNs were found in this PDF.' };
+  }
+
+  const parsedYear = scheduleInfo.year;
+  const parsedTermCode = scheduleInfo.termCode;
+
+  const offerings = await prisma.offering.findMany({
+    where: {
+      crn: { in: crns },
+      ...(parsedYear && parsedTermCode
+        ? { term: { is: { year: parsedYear, semester: parsedTermCode } } }
+        : parsedYear
+          ? { term: { is: { year: parsedYear } } }
+          : {}),
+    },
+    include: {
+      term: { select: { year: true, semester: true } },
+      course: { select: { subjcode: true, crsenumb: true } },
+    },
+  });
+
+  if (offerings.length === 0) {
+    return {
+      success: false as const,
+      message: 'No courses from this PDF were found in the catalog.',
+    };
+  }
+
+  const selections = offerings.map((offering) => ({
+    year: String(offering.term.year),
+    semester: formatSemesterName(offering.term.semester),
+    subjcode: offering.course.subjcode,
+    crsenumb: offering.course.crsenumb,
+    section: offering.seqnumb,
+  }));
+
+  const userId = await getCurrentUserId();
+  if (userId) {
+    await Promise.all(selections.map((selection) =>
+      prisma.savedNoteClass.upsert({
+        where: {
+          userId_year_semester_subjcode_crsenumb_section: {
+            userId,
+            year: Number(selection.year),
+            semester: selection.semester,
+            subjcode: selection.subjcode,
+            crsenumb: selection.crsenumb,
+            section: selection.section,
+          },
+        },
+        update: { showInNotes: true },
+        create: {
+          userId,
+          year: Number(selection.year),
+          semester: selection.semester,
+          subjcode: selection.subjcode,
+          crsenumb: selection.crsenumb,
+          section: selection.section,
+          showInNotes: true,
+        },
+      }),
+    ));
+    revalidatePath('/notes');
+  }
+
+  return {
+    success: true as const,
+    selections,
+    foundCount: offerings.length,
+    message: `${offerings.length} ${offerings.length === 1 ? 'class' : 'classes'} found in the PDF.`,
+  };
 }
 
 export async function updateSavedNoteClassVisibility(
