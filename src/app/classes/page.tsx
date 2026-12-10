@@ -28,7 +28,7 @@ const ClassesPage = async () => {
       <Container className="py-4">
         <div className="d-flex align-items-center justify-content-between mb-3">
           <h1 className="mb-0">My Classes</h1>
-          <Link className="btn btn-primary" href="/classes/add">
+          <Link className="btn btn-green" href="/classes/add">
             Add Class
           </Link>
         </div>
@@ -66,7 +66,9 @@ const ClassesPage = async () => {
         ) : (
           <p>
             You have not added any classes yet.{' '}
-            <Link href="/classes/add">Search the catalog</Link>.
+            <Link className="btn btn-green btn-sm ms-1" href="/classes/add">
+              Search the catalog
+            </Link>
           </p>
         )}
       </Container>

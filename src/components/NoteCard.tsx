@@ -75,7 +75,10 @@ const NoteCard = ({
   const fileType = fileName?.split('.').pop()?.toUpperCase() ?? 'FILE';
 
   return (
-    <article className="card h-100 border-dark border-2 position-relative">
+    <article
+      className="card h-100 border-dark border-2 shadow-sm position-relative"
+      style={{ borderRadius: '8px' }}
+    >
       <div className="card-header bg-white border-0 pb-0">
         <div className="d-flex justify-content-between align-items-center gap-2">
           <div className="text-truncate">
@@ -109,10 +112,11 @@ const NoteCard = ({
 
       {/* Thumbnail */}
       <div
-        className="card-body border border-dark m-1 p-0"
+        className="card-body border border-dark m-2 p-0"
         style={{
           height: '220px',
           flex: '0 0 220px',
+          borderRadius: '6px',
           overflow: 'hidden',
           backgroundColor: '#f8f9fa',
         }}

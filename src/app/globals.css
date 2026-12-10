@@ -9,6 +9,7 @@
   --nat-navbar-bg-rgb: 19, 114, 38;
   --nat-navbar-text-color: rgb(21, 21, 21);
   --nat-btn-primary-bg: rgb(19, 114, 38);
+  --nat-btn-primary-hover: rgb(52, 145, 71);
 }
 
 html,
@@ -71,6 +72,35 @@ a:hover {
   color: rgb(111, 111, 111);
 }
 
+.card {
+  border: 2px solid var(--nat-navbar-bg);
+  border-radius: 8px;
+}
+
+body .btn-primary,
+body .btn-success,
+body .btn-green {
+  --bs-btn-bg: var(--nat-btn-primary-bg);
+  --bs-btn-border-color: var(--nat-btn-primary-bg);
+  --bs-btn-hover-bg: var(--nat-btn-primary-hover);
+  --bs-btn-hover-border-color: var(--nat-btn-primary-hover);
+  --bs-btn-active-bg: var(--nat-btn-primary-hover);
+  --bs-btn-active-border-color: var(--nat-btn-primary-hover);
+  --bs-btn-disabled-bg: rgb(82, 150, 96);
+  --bs-btn-disabled-border-color: rgb(82, 150, 96);
+}
+
+body .btn-outline-primary,
+body .btn-outline-success,
+body .btn-outline-green {
+  --bs-btn-color: var(--nat-btn-primary-bg);
+  --bs-btn-border-color: var(--nat-btn-primary-bg);
+  --bs-btn-hover-bg: var(--nat-btn-primary-bg);
+  --bs-btn-hover-border-color: var(--nat-btn-primary-bg);
+  --bs-btn-active-bg: var(--nat-btn-primary-bg);
+  --bs-btn-active-border-color: var(--nat-btn-primary-bg);
+}
+
 #section2 {
   background-color: rgb(224, 224, 224);
 }
@@ -94,9 +124,36 @@ a:hover {
   transition: color 0.3s ease;
 }
 
+.btn-green:disabled,
+.btn-green.disabled {
+  background-color: rgb(82, 150, 96);
+  color: white;
+  border: 1px solid rgb(82, 150, 96);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.btn-outline-green {
+  background-color: transparent;
+  color: var(--nat-btn-primary-bg);
+  border: 1px solid var(--nat-btn-primary-bg);
+  padding: 0.5rem 1rem;
+  border-radius: 0.25rem;
+  font-size: 1rem;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.btn-outline-green:hover,
+.btn-outline-green:focus,
+.btn-outline-green:active {
+  background-color: var(--nat-btn-primary-bg);
+  color: white;
+  border-color: var(--nat-btn-primary-bg);
+}
+
 .btn-green:hover,
 .btn-green:focus,
 .btn-green:active {
-  background-color:rgb(52, 145, 71);
-  color: rgb(152, 152, 152);
+  background-color: var(--nat-btn-primary-hover);
+  color: white;
 }
