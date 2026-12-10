@@ -10,13 +10,13 @@ const Home = async () => {
     <main className="py-4">
       <Container
         fluid
-        className="mb-5" 
+        className="mb-5 py-5" 
         style={{background: 'radial-gradient(ellipse at center, rgb(224, 224, 224) 0%, rgb(224, 224, 224) 50%, rgba(224, 224, 224, 0) 70%)'}}
       >
-        <Row className=" mt-4">
+        <Row className=" mt-5">
           <h1 className="text-center">UH CLASS NOTES</h1>
         </Row>
-        <Row className="mb-1">
+        <Row className="mb-5">
           <ul className="text-center">
             <li>Manage class resources and study materials.</li>
           </ul>
@@ -32,7 +32,7 @@ const Home = async () => {
               </Container>
             </Col>
             <Col xs={6} className="text-center">
-              <div style={{position: 'relative', display: 'inline-block'}}>
+              <div style={{position: 'relative', display: 'inline-block', maxHeight: '250px', overflow: 'hidden'}}>
                 <Image 
                   src="/note-taking.webp" 
                   fluid 
@@ -68,7 +68,7 @@ const Home = async () => {
             </Button>
           </Row>
           <Row>
-            <p className="mb-0">Don&apos;t have an account?</p>
+            <p className="mb-0">Don&apos;t have an account? Register with your UH email.</p>
             <Link href="/auth/signup">Sign up</Link>
           </Row>
         </Container>
