@@ -1,7 +1,7 @@
 'use server';
 
 import { createHash, randomBytes } from 'node:crypto';
-import { hash } from 'bcrypt';
+import { compare, hash } from 'bcrypt';
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { sendVerificationEmail } from './email-delivery';
@@ -107,8 +107,17 @@ export async function createUser(credentials: {
 
 export async function changePassword(credentials: {
   email: string;
+  oldpassword: string;
   password: string;
 }) {
+  const user = await prisma.user.findUnique({
+    where: { email: credentials.email },
+    select: { password: true },
+  });
+  if (!user || !(await compare(credentials.oldpassword, user.password))) {
+    return { success: false as const, message: 'Current password is incorrect.' };
+  }
+
   const password = await hash(credentials.password, 10);
   await prisma.user.update({
     where: { email: credentials.email },
@@ -116,4 +125,5 @@ export async function changePassword(credentials: {
       password,
     },
   });
+  return { success: true as const };
 }
