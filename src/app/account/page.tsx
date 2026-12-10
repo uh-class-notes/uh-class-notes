@@ -203,7 +203,7 @@ const Account = () => {
             <Card.Body className="p-3" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
               {loadingUsers && <p className="mb-0">Loading rankings…</p>}
               {error && <Alert variant="danger" className="mb-0">Error: {error}</Alert>}
-              {!loadingUsers && !error && users.map((user, i) => (
+              {!loadingUsers && !error && users.slice(0, 5).map((user, i) => (
                 <RatingCard
                   key={user.id}
                   email={user.email}

@@ -42,7 +42,7 @@ const Home = async () => {
                 />
                 <Button 
                   href="/notes" 
-                  variant="secondary" 
+                  variant="green" 
                   className="me-4 mt-5" 
                   style={{position: 'absolute', top: '30%', left: '40%'}}
                 >
@@ -54,7 +54,7 @@ const Home = async () => {
           <Container className="pb-5">
           <Row className="text-center">
             <h3>Post Your Own Notes:</h3>
-            <Button href="/create" variant="secondary">
+            <Button href="/create" variant="green">
               Create a Note
             </Button>
           </Row>
@@ -63,7 +63,7 @@ const Home = async () => {
       ) : (
         <Container id="user-buttons" className="text-center mt-2">
           <Row className="mb-2 justify-content-center">
-            <Button href="/auth/signin" variant="secondary" className="w-25">
+            <Button href="/auth/signin" variant="green" className="w-25">
               Sign in
             </Button>
           </Row>

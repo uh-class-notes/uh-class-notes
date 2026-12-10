@@ -22,6 +22,7 @@ import {
 type NotesPageProps = {
   searchParams: Promise<{
     course?: string;
+    search?: string;
     year?: string;
     semester?: string;
     subjcode?: string;
@@ -39,6 +40,7 @@ type NotesPageProps = {
 const NotesPage = async ({ searchParams }: NotesPageProps) => {
   const {
     course,
+    search,
     year,
     semester,
     subjcode,
@@ -141,8 +143,18 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
       : {};
 
   // Professor filter (case-insensitive substring)
-  const professorFilter = professor
+  const professorFilter = !search && professor
     ? { instructor: { contains: professor, mode: 'insensitive' as const } }
+    : {};
+
+  const combinedSearchFilter = search
+    ? {
+        OR: [
+          { subjcode: { contains: search, mode: 'insensitive' as const } },
+          { crsenumb: { contains: search, mode: 'insensitive' as const } },
+          { instructor: { contains: search, mode: 'insensitive' as const } },
+        ],
+      }
     : {};
 
   const selectedClassFilter =
@@ -185,6 +197,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
             courseFilter,
             noteFilterWhere,
             selectedClassFilter,
+            combinedSearchFilter,
             professorFilter,
             bookmarkFilter,
           ],
@@ -243,6 +256,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
 
   const hasFilters = Boolean(
     professor ||
+    search ||
     (classView === 'saved'
       ? selectedClasses.length > 0
       : course || year || semester || subjcode || crsenumb || section),
@@ -263,46 +277,51 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
         </Row>
 
         <Row
-          className="p-3 mb-5"
+          className="p-3 mb-4"
           style={{ backgroundColor: 'rgb(224, 224, 224)' }}
         >
           <Col>
-            <p className="form-label">Search for a class</p>
-            <NoteSearch />
+            <p className="form-label">Search notes</p>
+            <NoteSearch combined />
           </Col>
         </Row>
 
         <Row className="px-0 g-0">
-          <Col xs={2}>
-            <Filter
-              options={classFilterOptions}
-              showExtras
-              classSelection
-              savedClasses={savedClassOptions}
-              isAuthenticated={Boolean(currentUser)}
-            />
+          <Col xs={12} lg={3}>
+            <div
+              className="position-sticky"
+              style={{ top: '1rem', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto' }}
+            >
+              <Filter
+                options={classFilterOptions}
+                classSelection
+                savedClasses={savedClassOptions}
+                isAuthenticated={Boolean(currentUser)}
+              />
+            </div>
           </Col>
 
-          <Col xs={10} className="px-4">
-            <NoteSort />
+          <Col xs={12} lg={9} className="px-4">
+            <NoteSort count={notes.length} />
             {notes.length === 0 ? (
-              <div className="text-center">
-                <p>
+              <div className="border rounded bg-white p-4 text-center">
+                <h2 className="h5">No notes found</h2>
+                <p className="text-muted mb-3">
                   {classView === 'saved' && selectedClasses.length === 0
                     ? savedClassCount > 0
                       ? 'Select at least one saved class to display notes.'
                       : 'No saved classes yet. Add a class to display its notes.'
                     : classView === 'saved' && selectedClasses.length > 0
-                      ? 'No notes found for the selected class(es).'
+                      ? 'No notes were found for the selected classes.'
                       : hasFilters
-                        ? 'No notes match your filters.'
-                        : 'No notes available.'}
+                        ? 'No notes match your current search and filters.'
+                        : 'There are no notes available yet.'}
                 </p>
                 {(hasFilters ||
                   showBookmarkedOnly ||
                   classView === 'saved') && (
                   <Link href="/notes" className="btn btn-primary">
-                    Back to all notes
+                    Clear filters
                   </Link>
                 )}
               </div>

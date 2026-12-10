@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { ArrowUp } from 'react-bootstrap-icons';
+import { Heart, HeartFill } from 'react-bootstrap-icons';
 import { setNoteVote } from '@/lib/voteActions';
 
 type NoteVoteButtonProps = {
@@ -48,15 +48,35 @@ export default function NoteVoteButton({
       type="button"
       onClick={handleClick}
       disabled={isPending}
-      className="btn btn-sm btn-link text-decoration-none p-0 d-inline-flex align-items-center"
-      style={{ zIndex: 2, position: 'relative' }}
+      className="btn btn-sm btn-link text-decoration-none p-0 d-inline-flex align-items-center justify-content-center"
+      style={{
+        zIndex: 2,
+        position: 'relative',
+        minWidth: '24px',
+        height: '24px',
+        gap: '2px',
+        color: 'var(--nat-btn-primary-bg)',
+      }}
       aria-pressed={voted}
       aria-label={voted ? 'Remove vote' : 'Upvote this note'}
     >
-      <ArrowUp
-        className="me-1"
-        style={{ color: voted ? '#0d6efd' : undefined }}
-      />
+      {voted ? (
+        <HeartFill
+          style={{
+            width: '16px',
+            height: '16px',
+            color: 'var(--nat-btn-primary-bg)',
+          }}
+        />
+      ) : (
+        <Heart
+          style={{
+            width: '16px',
+            height: '16px',
+            color: 'var(--nat-btn-primary-bg)',
+          }}
+        />
+      )}
       {count}
     </button>
   );

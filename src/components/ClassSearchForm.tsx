@@ -155,7 +155,7 @@ const ClassSearchForm = ({
                           value={item.id}
                         />
                         <button
-                          className="btn btn-sm btn-primary"
+                          className="btn btn-sm btn-green"
                           disabled={alreadySaved}
                           type="submit"
                         >

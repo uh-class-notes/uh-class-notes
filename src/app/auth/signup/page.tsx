@@ -81,7 +81,7 @@ const SignUp = () => {
     <main>
       <Container>
         <Row className="justify-content-center">
-          <Col xs={5}>
+          <Col xs={12} sm={8} md={6} lg={5}>
             <h1 className="text-center">Sign Up</h1>
             <Card>
               <Card.Body>
