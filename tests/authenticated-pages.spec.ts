@@ -31,6 +31,13 @@ async function createTemporaryUser(upvoteCredits = 0) {
   });
 }
 
+test.afterAll(async () => {
+  await prisma.user.deleteMany({
+    where: { email: { startsWith: 'playwright-' } },
+  });
+  await prisma.$disconnect();
+});
+
 async function signIn(page: Page, email: string, password: string) {
   await page.goto('/auth/signin');
   await page.locator('input[name="email"]').fill(email);

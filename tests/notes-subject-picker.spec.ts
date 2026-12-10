@@ -61,8 +61,9 @@ test('saved classes affect only the Saved view', async ({ page }) => {
     ),
   ).toBe(true);
   if (savedNoteTexts.length === 0) {
+    await expect(page.getByRole('heading', { name: 'No notes found' })).toBeVisible();
     await expect(
-      page.getByText('No notes found for the selected class(es).'),
+      page.getByText('No notes were found for the selected classes.'),
     ).toBeVisible();
   }
 
