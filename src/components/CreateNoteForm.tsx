@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { Button, Card, Col, Form, Row } from 'react-bootstrap';
 import { PlusSquareFill } from 'react-bootstrap-icons';
 import ClassOfferingFields, {
@@ -16,7 +16,14 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
   const [visibility, setVisibility] = useState('PUBLIC');
 
   const [thumbnail, setThumbnail] = useState('');
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState('');
   const [fileError, setFileError] = useState('');
+
+  useEffect(() => {
+    return () => {
+      if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+    };
+  }, [pdfPreviewUrl]);
 
   const handleFileChange = (
     event: ChangeEvent<HTMLInputElement>,
@@ -24,6 +31,10 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
     const file = event.target.files?.[0];
 
     setThumbnail('');
+    if (pdfPreviewUrl) {
+      URL.revokeObjectURL(pdfPreviewUrl);
+      setPdfPreviewUrl('');
+    }
     setFileError('');
 
     if (!file) {
@@ -33,6 +44,11 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
     if (file.size > 5 * 1024 * 1024) {
       setFileError('The file must be 5 MB or smaller.');
       event.target.value = '';
+      return;
+    }
+
+    if (file.type === 'application/pdf') {
+      setPdfPreviewUrl(URL.createObjectURL(file));
       return;
     }
 
@@ -124,6 +140,26 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
                       objectFit: 'cover',
                       objectPosition: 'top',
                     }}
+                  />
+                </div>
+              </div>
+            )}
+            {pdfPreviewUrl && (
+              <div className="mt-3">
+                <Form.Label>PDF Preview</Form.Label>
+                <div
+                  className="border border-dark rounded overflow-hidden"
+                  style={{
+                    width: '280px',
+                    maxWidth: '100%',
+                    height: '220px',
+                  }}
+                >
+                  <iframe
+                    src={pdfPreviewUrl}
+                    title="PDF preview"
+                    className="border-0"
+                    style={{ width: '100%', height: '100%' }}
                   />
                 </div>
               </div>

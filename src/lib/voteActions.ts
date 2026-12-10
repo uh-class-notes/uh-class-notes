@@ -30,17 +30,16 @@ export async function setNoteVote(noteId: number, shouldVote: boolean) {
 
   const result = await prisma.$transaction(async (transaction) => {
     let changed = false;
+    const note = await transaction.noteData.findUnique({
+      where: { id: noteId },
+      select: { userId: true },
+    });
+
+    if (!note) {
+      throw new Error('Note not found.');
+    }
 
     if (shouldVote) {
-      const note = await transaction.noteData.findUnique({
-        where: { id: noteId },
-        select: { userId: true },
-      });
-
-      if (!note) {
-        throw new Error('Note not found.');
-      }
-
       const createdVote = await transaction.noteVote.createMany({
         data: { userId: user.id, noteId },
         skipDuplicates: true,
@@ -65,6 +64,19 @@ export async function setNoteVote(noteId: number, shouldVote: boolean) {
         where: { userId: user.id, noteId },
       });
       changed = deletedVote.count === 1;
+
+      if (changed) {
+        const deletedCredit = await transaction.voteCredit.deleteMany({
+          where: { voterId: user.id, noteId },
+        });
+
+        if (deletedCredit.count === 1) {
+          await transaction.user.updateMany({
+            where: { id: note.userId, upvoteCredits: { gt: 0 } },
+            data: { upvoteCredits: { decrement: 1 } },
+          });
+        }
+      }
     }
 
     const count = await transaction.noteVote.count({ where: { noteId } });

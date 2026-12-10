@@ -13,7 +13,12 @@ export default function BookmarkButton({ noteId, initialBookmarked }: Props) {
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
   const [isPending, startTransition] = useTransition();
 
-  const handleClick = () => {
+  const handleClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const previousBookmarked = bookmarked;
+
     // optimistic update
     setBookmarked((b) => !b);
     startTransition(async () => {
@@ -21,7 +26,7 @@ export default function BookmarkButton({ noteId, initialBookmarked }: Props) {
         const result = await toggleNoteBookmark(noteId);
         setBookmarked(result.bookmarked);
       } catch {
-        setBookmarked(initialBookmarked); // rollback
+        setBookmarked(previousBookmarked); // rollback
       }
     });
   };

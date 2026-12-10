@@ -73,6 +73,29 @@ async function seedE2E() {
     select: { id: true },
   });
 
+  await prisma.offering.upsert({
+    where: {
+      termId_campcode_crn: {
+        termId: term.id,
+        campcode: 'MAN',
+        crn: '99999',
+      },
+    },
+    update: {
+      courseId: course.id,
+      seqnumb: '001',
+      lastName: 'Test Instructor',
+    },
+    create: {
+      termId: term.id,
+      campcode: 'MAN',
+      crn: '99999',
+      courseId: course.id,
+      seqnumb: '001',
+      lastName: 'Test Instructor',
+    },
+  });
+
   await prisma.offeringMeeting.deleteMany({
     where: { offeringId: offering.id },
   });

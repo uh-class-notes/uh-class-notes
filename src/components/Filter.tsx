@@ -16,6 +16,7 @@ import {
 } from '@/lib/noteClassFilters';
 import {
   addSavedNoteClass,
+  importSavedNoteClassesFromPdf,
   removeSavedNoteClass,
   updateSavedNoteClassVisibility,
 } from '@/lib/savedNoteClassActions';
@@ -127,6 +128,8 @@ const NoteFilters = ({
   const controlClass = horizontal ? 'col-12 col-sm-6 col-lg' : 'mb-3';
   const selectClass = horizontal ? 'form-select form-select-sm' : 'form-select';
   const [classActionError, setClassActionError] = useState('');
+  const [classImportMessage, setClassImportMessage] = useState('');
+  const [isImportingClasses, setIsImportingClasses] = useState(false);
 
   const updateParams = (updates: Record<string, string>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -524,7 +527,85 @@ const NoteFilters = ({
 
       {classSelection && classPanel === 'selected' && (
         <fieldset className="mb-4">
-          <legend className="fs-6">Saved classes</legend>
+          <details className="mb-3 border border-success rounded bg-white">
+            <summary
+              className="px-3 py-2 fw-semibold text-success"
+              style={{ cursor: 'pointer' }}
+            >
+              Import classes from PDF
+            </summary>
+            <form
+              className="px-3 pb-3"
+              onSubmit={async (event) => {
+              event.preventDefault();
+              const input = event.currentTarget.elements.namedItem('schedulePdf') as HTMLInputElement;
+              const file = input.files?.[0];
+              if (!file) {
+                setClassActionError('Choose a PDF registration file.');
+                return;
+              }
+
+              setClassActionError('');
+              setClassImportMessage('');
+              setIsImportingClasses(true);
+              const formData = new FormData();
+              formData.set('schedulePdf', file);
+
+              try {
+                const result = await importSavedNoteClassesFromPdf(formData);
+                if (!result.success) {
+                  setClassActionError(result.message);
+                  return;
+                }
+
+                if (!isAuthenticated) {
+                  const params = new URLSearchParams(searchParams.toString());
+                  params.delete('classes');
+                  params.delete('hiddenClasses');
+                  params.set('classView', 'saved');
+                  for (const selection of result.selections) {
+                    params.append('classes', getNoteClassFilterValue(selection));
+                  }
+                  const query = params.toString();
+                  router.replace(query ? `${pathname}?${query}` : pathname);
+                } else {
+                  router.refresh();
+                }
+                setClassImportMessage(result.message);
+              } catch {
+                setClassActionError('Unable to import classes from this PDF.');
+              } finally {
+                setIsImportingClasses(false);
+                input.value = '';
+              }
+            }}
+          >
+              <label className="form-label small" htmlFor="saved-class-pdf">
+              Upload registration PDF
+            </label>
+            <input
+              id="saved-class-pdf"
+              name="schedulePdf"
+              type="file"
+              accept="application/pdf,.pdf"
+              className="form-control form-control-sm mb-2"
+              disabled={isImportingClasses}
+            />
+            <button
+              className="btn btn-outline-green btn-sm w-100"
+              type="submit"
+              disabled={isImportingClasses}
+            >
+              {isImportingClasses ? 'Importing...' : 'Add classes from PDF'}
+              </button>
+            </form>
+          </details>
+          {classImportMessage && (
+            <p className="small text-success" role="status">
+              {classImportMessage}
+            </p>
+          )}
+          <legend className="fs-6 mb-2">Saved classes</legend>
           {savedClassEntries.length > 0 ? (
             <ul className="list-unstyled d-grid gap-2 mb-0">
               {savedClassEntries.map((selectedClass, index) => {
