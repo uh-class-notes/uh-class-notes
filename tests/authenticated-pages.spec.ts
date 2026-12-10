@@ -344,6 +344,92 @@ test('private notes are unavailable to anonymous and other signed-in users', asy
   }
 });
 
+test('notes and your notes can sort by newest or most upvotes', async ({
+  page,
+}) => {
+  const author = await createTemporaryUser();
+  test.skip(!author, `Seeded test user ${userEmail} is not available.`);
+  const voters = await Promise.all([
+    createTemporaryUser(),
+    createTemporaryUser(),
+  ]);
+  test.skip(voters.some((voter) => !voter), 'Seeded test users are unavailable.');
+
+  const subjectCode = `T${randomBytes(3).toString('hex').toUpperCase()}`;
+  const courseNumber = '999';
+  const olderTitle = `Playwright popular note ${Date.now()}`;
+  const newerTitle = `Playwright newer note ${Date.now()}`;
+  const olderNote = await prisma.noteData.create({
+    data: {
+      title: olderTitle,
+      userId: author!.id,
+      semester: 'Fall 2027',
+      subjcode: subjectCode,
+      crsenumb: courseNumber,
+      visibility: 'PUBLIC',
+      textContent: 'Older note with more upvotes.',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    },
+  });
+  const newerNote = await prisma.noteData.create({
+    data: {
+      title: newerTitle,
+      userId: author!.id,
+      semester: 'Fall 2027',
+      subjcode: subjectCode,
+      crsenumb: courseNumber,
+      visibility: 'PUBLIC',
+      textContent: 'Newer note with fewer upvotes.',
+      createdAt: new Date('2026-01-02T00:00:00.000Z'),
+    },
+  });
+  await prisma.noteVote.createMany({
+    data: [
+      { userId: voters[0]!.id, noteId: olderNote.id },
+      { userId: voters[1]!.id, noteId: olderNote.id },
+      { userId: voters[0]!.id, noteId: newerNote.id },
+    ],
+  });
+
+  const courseFilter = encodeURIComponent(`${subjectCode} ${courseNumber}`);
+
+  try {
+    await signIn(page, author!.email, userPassword);
+
+    await page.goto(`/notes?course=${courseFilter}`);
+    await expect(page.getByLabel('Sort by')).toHaveValue('time');
+    await expect(page.locator('article h2')).toHaveText([
+      newerTitle,
+      olderTitle,
+    ]);
+    await page.getByLabel('Sort by').selectOption('upvotes');
+    await expect(page).toHaveURL(/sort=upvotes/);
+    await expect(page.locator('article h2')).toHaveText([
+      olderTitle,
+      newerTitle,
+    ]);
+
+    await page.goto(`/yournote?course=${courseFilter}`);
+    await expect(page.getByLabel('Sort by')).toHaveValue('time');
+    await expect(page.locator('article h2')).toHaveText([
+      newerTitle,
+      olderTitle,
+    ]);
+    await page.getByLabel('Sort by').selectOption('upvotes');
+    await expect(page).toHaveURL(/sort=upvotes/);
+    await expect(page.locator('article h2')).toHaveText([
+      olderTitle,
+      newerTitle,
+    ]);
+  } finally {
+    await prisma.user.deleteMany({
+      where: {
+        id: { in: [author!.id, voters[0]!.id, voters[1]!.id] },
+      },
+    });
+  }
+});
+
 test('signed-in user can create and edit a note', async ({ page }) => {
   const offerings = await prisma.offering.findMany({
     where: {
