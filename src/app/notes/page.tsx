@@ -350,6 +350,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
                       )}
                       showActions={false}
                       showDeleteAction={isAdmin}
+                      canInteract={Boolean(currentUser)}
                       voteCount={voteCountMap.get(note.id) ?? 0}
                       hasVoted={votedNoteIds.has(note.id)}
                       bookmarked={bookmarkedNoteIds.has(note.id)}

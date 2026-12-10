@@ -28,6 +28,7 @@ type NoteCardProps = {
   hasVoted?: boolean;
   bookmarked?: boolean;
   showBookmark?: boolean;
+  canInteract?: boolean;
   reportCount?: number;
   hasReported?: boolean;
   showReportCount?: boolean;
@@ -65,6 +66,7 @@ const NoteCard = ({
   hasVoted = false,
   bookmarked = false,
   showBookmark = true,
+  canInteract = true,
   reportCount = 0,
   hasReported = false,
   showReportCount = false,
@@ -100,14 +102,26 @@ const NoteCard = ({
           className="d-flex align-items-center gap-2 flex-shrink-0 position-relative"
           style={{ zIndex: 2 }}
         >
-          {showBookmark && (
-            <BookMark noteId={id} initialBookmarked={bookmarked} />
+          {canInteract ? (
+            <>
+              {showBookmark && (
+                <BookMark noteId={id} initialBookmarked={bookmarked} />
+              )}
+              <VoteButton
+                noteId={id}
+                initialCount={voteCount}
+                initialVoted={hasVoted}
+              />
+            </>
+          ) : (
+            <Link
+              href="/auth/signin"
+              className="small text-nowrap"
+              style={{ position: 'relative', zIndex: 2 }}
+            >
+              Sign in to interact
+            </Link>
           )}
-          <VoteButton
-            noteId={id}
-            initialCount={voteCount}
-            initialVoted={hasVoted}
-          />
         </div>
       </div>
 
