@@ -24,18 +24,17 @@ test('subject filters apply only after pressing Display', async ({
   await expect(page.getByLabel('Year')).toHaveValue('');
   await expect(page.getByLabel('Semester')).toBeDisabled();
 
-  const subjectCodeOptions = await subjectCodeSelect
-    .locator('option')
-    .allTextContents();
+  const subjectCodeOptions = await subjectCodeSelect.locator('option').count();
+  test.skip(
+    subjectCodeOptions < 2,
+    'No registered subject codes are available.',
+  );
   const subjectCode = await subjectCodeSelect
     .locator('option')
     .nth(1)
     .getAttribute('value');
-  test.skip(
-    subjectCodeOptions.length < 2 || !subjectCode,
-    'No registered subject codes are available.',
-  );
-  expect(subjectCodeOptions.length).toBeGreaterThan(1);
+  test.skip(!subjectCode, 'No registered subject codes are available.');
+  expect(subjectCodeOptions).toBeGreaterThan(1);
   await subjectCodeSelect.selectOption(subjectCode!);
   await expect(page).toHaveURL(/\/notes$/);
   await page.getByRole('button', { name: 'Display' }).click();

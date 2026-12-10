@@ -77,7 +77,9 @@ test('signed-in user can open account and protected workspaces', async ({
   await expect(page.getByRole('heading', { name: 'YOUR NOTES' })).toBeVisible();
 
   await page.goto('/groups');
-  await expect(page.getByRole('heading', { name: 'GROUPS' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'GROUPS', exact: true }),
+  ).toBeVisible();
 });
 
 test('signed-in user can add and remove a catalog class', async ({ page }) => {
