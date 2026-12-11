@@ -17,56 +17,153 @@ enum Role {
   ADMIN
 }
 
+enum NoteVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum GroupRole {
+  OWNER
+  MEMBER
+}
+
+enum GroupInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 model User {
-  id             Int          @id @default(autoincrement())
-  email          String       @unique
-  password       String
-  role           Role         @default(USER)
-  savedClasses   SavedClass[]
-  notes          NoteData[]
+  id                     Int                     @id @default(autoincrement())
+  email                  String                  @unique
+  password               String
+  role                   Role                    @default(USER)
+  emailVerifiedAt        DateTime?
+  upvoteCredits          Int                     @default(0)
+  savedClasses           SavedClass[]
+  savedNoteClasses       SavedNoteClass[]
+  notes                  NoteData[]
+  noteVotes              NoteVote[]
+  noteBookmarks          NoteBookmark[]
+  noteReports            NoteReport[]
+  voteCredits            VoteCredit[]
+  rewardRedemptions      RewardRedemption[]
+  emailVerificationToken EmailVerificationToken?
+  ownedGroups            StudyGroup[]            @relation("StudyGroupOwner")
+  groupMemberships       StudyGroupMember[]
+  addedGroupNotes        StudyGroupNote[]
+  sentInvites            StudyGroupInvite[]      @relation("StudyGroupInviteSender")
+  receivedInvites        StudyGroupInvite[]      @relation("StudyGroupInviteReceiver")
 }
 
-enum Condition {
-  excellent
-  good
-  fair
-  poor
+model EmailVerificationToken {
+  tokenHash String   @id
+  userId    Int      @unique
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
 
-model Stuff {
-  id        Int       @id @default(autoincrement())
-  name      String
-  quantity  Int
-  condition Condition @default(good)
-  owner     String
+model StudyGroup {
+  id          Int                @id @default(autoincrement())
+  name        String
+  description String?
+  ownerId     Int
+  createdAt   DateTime           @default(now())
+  owner       User               @relation("StudyGroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members     StudyGroupMember[]
+  invites     StudyGroupInvite[]
+  sharedNotes StudyGroupNote[]
+
+  @@index([ownerId])
+}
+
+model StudyGroupMember {
+  id       Int        @id @default(autoincrement())
+  groupId  Int
+  userId   Int
+  role     GroupRole  @default(MEMBER)
+  joinedAt DateTime   @default(now())
+  group    StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model StudyGroupInvite {
+  id        Int               @id @default(autoincrement())
+  groupId   Int
+  inviterId Int
+  inviteeId Int
+  status    GroupInviteStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  group     StudyGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  inviter   User              @relation("StudyGroupInviteSender", fields: [inviterId], references: [id], onDelete: Cascade)
+  invitee   User              @relation("StudyGroupInviteReceiver", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, inviteeId])
+  @@index([inviteeId, status])
+}
+
+model StudyGroupNote {
+  groupId   Int
+  noteId    Int
+  addedById Int
+  createdAt DateTime   @default(now())
+  group     StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  note      NoteData   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  addedBy   User       @relation(fields: [addedById], references: [id], onDelete: Cascade)
+
+  @@id([groupId, noteId])
+  @@index([noteId])
+  @@index([addedById])
 }
 
 model Offering {
-  id          Int        @id @default(autoincrement())
-  termId      Int
-  courseId    Int
-  campcode    String
-  crn         String
-  seqnumb     String
-  lastName    String?
-  term        Term       @relation(fields: [termId], references: [id], onDelete: Cascade)
-  course      Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  savedBy     SavedClass[]
+  id       Int               @id @default(autoincrement())
+  termId   Int
+  courseId Int
+  campcode String
+  crn      String
+  seqnumb  String
+  lastName String?
+  term     Term              @relation(fields: [termId], references: [id], onDelete: Cascade)
+  course   Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  savedBy  SavedClass[]
+  meetings OfferingMeeting[]
 
   @@unique([termId, campcode, crn])
   @@index([termId, courseId])
 }
 
+model OfferingMeeting {
+  id         Int       @id @default(autoincrement())
+  offeringId Int
+  days       String[]  @default([])
+  beginTime  String?
+  endTime    String?
+  startDate  DateTime? @db.Date
+  endDate    DateTime? @db.Date
+  building   String?
+  room       String?
+  offering   Offering  @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+
+  @@index([offeringId])
+}
+
 model Term {
-  id          Int         @id @default(autoincrement())
-  code        String      @unique
-  year        Int
-  semester    String
-  offerings   Offering[]
+  id        Int        @id @default(autoincrement())
+  code      String     @unique
+  year      Int
+  semester  String
+  offerings Offering[]
 }
 
 model Course {
-  id          Int         @id @default(autoincrement())
+  id          Int        @id @default(autoincrement())
   subjcode    String
   crsenumb    String
   name        String
@@ -78,29 +175,116 @@ model Course {
 }
 
 model SavedClass {
-  id          Int      @id @default(autoincrement())
-  userId      Int
-  offeringId  Int
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  offering    Offering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  offeringId Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offering   Offering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
 
   @@unique([userId, offeringId])
 }
 
-model NoteData {
-  id          Int           @id @default(autoincrement())
-  title       String
+model SavedNoteClass {
+  id          Int     @id @default(autoincrement())
   userId      Int
+  year        Int
   semester    String
   subjcode    String
   crsenumb    String
-  section     String?
-  instructor  String?
-  imageData   Bytes?        @db.ByteA
-  imageUrl    String?
-  textContent String?
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  section     String
+  showInNotes Boolean @default(true)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year, semester, subjcode, crsenumb, section], map: "SavedNoteClass_userId_courseSection_key")
+}
+
+model NoteData {
+  id              Int              @id @default(autoincrement())
+  title           String
+  userId          Int
+  semester        String
+  subjcode        String
+  crsenumb        String
+  section         String?
+  instructor      String?
+  noteDate        DateTime?        @db.Date
+  createdAt       DateTime?        @default(now())
+  updatedAt       DateTime?        @default(now()) @updatedAt
+  visibility      NoteVisibility   @default(PUBLIC)
+  fileData        Bytes?           @db.ByteA
+  fileName        String?
+  fileMimeType    String?
+  imageUrl        String?
+  textContent     String?
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes           NoteVote[]
+  bookmarks       NoteBookmark[]
+  reports         NoteReport[]
+  voteCredits     VoteCredit[]
+  studyGroupNotes StudyGroupNote[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])
+}
+
+model NoteVote {
+  id     Int      @id @default(autoincrement())
+  userId Int
+  noteId Int
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note   NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId])
+}
+
+model NoteBookmark {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  noteId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note      NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId])
+  @@index([userId])
+}
+
+model NoteReport {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  noteId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note      NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, noteId])
+  @@index([noteId])
+  @@index([userId])
+}
+
+model VoteCredit {
+  id        Int      @id @default(autoincrement())
+  voterId   Int
+  noteId    Int
+  createdAt DateTime @default(now())
+  voter     User     @relation(fields: [voterId], references: [id], onDelete: Cascade)
+  note      NoteData @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([voterId, noteId])
+  @@index([noteId])
+}
+
+model RewardRedemption {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  rewardId   String
+  rewardName String
+  creditCost Int
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, rewardId])
+  @@index([userId, createdAt])
 }

@@ -2,6 +2,7 @@
 
 import { useSession } from 'next-auth/react'; // v5 compatible
 import { usePathname } from 'next/navigation';
+import Image from 'next/image';
 import { Container, Nav, Navbar, NavDropdown } from 'react-bootstrap';
 import {
   BoxArrowRight,
@@ -18,7 +19,23 @@ const NavBar: React.FC = () => {
   return (
     <Navbar bg="dark" expand="lg">
       <Container>
-        <Navbar.Brand href="/">UH Class Notes</Navbar.Brand>
+        <Navbar.Brand href="/" className="d-flex align-items-center gap-2 ps-1">
+          <Image
+            src="/Hawaii_Warriors_logo.webp"
+            alt="Hawaii Warriors"
+            width={48}
+            height={48}
+            className="flex-shrink-0 d-none d-sm-block"
+            style={{
+              width: '48px',
+              height: '48px',
+              marginRight: '2px',
+              transform: 'translateX(-8px)',
+              objectFit: 'contain',
+            }}
+          />
+          <span>UH Class Notes</span>
+        </Navbar.Brand>
         <Navbar.Toggle aria-controls="basic-navbar-nav" />
         <Navbar.Collapse id="basic-navbar-nav">
           <Nav className="me-auto">
@@ -27,14 +44,19 @@ const NavBar: React.FC = () => {
                 <Nav.Link id="view-notes-nav" href="/notes" active={pathName === '/notes'}>
                   Notes
                 </Nav.Link>
-                <Nav.Link id="create-notes-nav" href="/create" active={pathName === '/create'}>
-                  Create
-                </Nav.Link>
                 <Nav.Link id="your-notes-nav" href="/yournote" active={pathName === '/yournote'}>
                   Your Notes
                 </Nav.Link>
+                <Nav.Link id="groups-nav" href="/groups" active={pathName === '/groups'}>
+                  Groups
+                </Nav.Link>
+                <Nav.Link id="create-notes-nav" href="/create" active={pathName === '/create'}>
+                  Create
+                </Nav.Link>
                 {session.user.role === 'ADMIN' && (
-                  <Nav.Link href="/admin">Admin</Nav.Link>
+                  <Nav.Link id="admin-nav" href="/admin" active={pathName === '/admin'}>
+                    Admin
+                  </Nav.Link>
                 )}
               </>
             )}
@@ -43,8 +65,12 @@ const NavBar: React.FC = () => {
             {session ? (
               <NavDropdown id="login-dropdown" title={currentUser}>
                 <NavDropdown.Item
+                  href="/account">
+                  Account
+                </NavDropdown.Item>
+                <NavDropdown.Item
                   id="login-dropdown-sign-out"
-                  href="/api/auth/signout"
+                  href="/auth/signout"
                 >
                   <BoxArrowRight />
                   Sign Out
