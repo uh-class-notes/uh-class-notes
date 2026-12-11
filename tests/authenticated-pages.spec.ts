@@ -433,6 +433,9 @@ test('group members can see only notes explicitly shared with their group', asyn
     await expect(page.getByText('1 selected')).toBeVisible();
     await noteSearch.fill('');
     await page.getByRole('button', { name: 'Add 1 note' }).click();
+    await expect(page.getByRole('status')).toHaveText(
+      'Selected notes added to the group.',
+    );
 
     await expect(
       prisma.studyGroupNote.findUnique({
