@@ -4,43 +4,90 @@ import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 type NoteSearchProps = {
-  combined?: boolean;
+  includeProfessor?: boolean;
 };
 
-const NoteSearch = ({ combined = false }: NoteSearchProps) => {
+const NoteSearch = ({ includeProfessor = false }: NoteSearchProps) => {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const paramName = combined ? 'search' : 'course';
-  const currentQuery = searchParams.get(paramName) ?? '';
-  const [query, setQuery] = useState(currentQuery);
+  const classSearch = searchParams.get('course') ?? '';
+  const professorSearch = searchParams.get('professor') ?? '';
+  const [classQuery, setClassQuery] = useState(classSearch);
+  const [professorQuery, setProfessorQuery] = useState(professorSearch);
 
   useEffect(() => {
-    const normalizedQuery = query.trim();
-    if (normalizedQuery === currentQuery) return;
+    const normalizedClassQuery = classQuery.trim();
+    const normalizedProfessorQuery = professorQuery.trim();
+    const classChanged = normalizedClassQuery !== classSearch;
+    const professorChanged =
+      includeProfessor && normalizedProfessorQuery !== professorSearch;
+    if (!classChanged && !professorChanged) return;
 
     const timeout = setTimeout(() => {
       const params = new URLSearchParams(searchParams.toString());
-      if (normalizedQuery) {
-        params.set(paramName, normalizedQuery);
+      if (normalizedClassQuery) {
+        params.set('course', normalizedClassQuery);
       } else {
-        params.delete(paramName);
+        params.delete('course');
+      }
+      if (includeProfessor) {
+        if (normalizedProfessorQuery) {
+          params.set('professor', normalizedProfessorQuery);
+        } else {
+          params.delete('professor');
+        }
       }
       const nextQuery = params.toString();
       router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname);
     }, 300);
     return () => clearTimeout(timeout);
-  }, [currentQuery, paramName, pathname, query, router, searchParams]);
+  }, [
+    classQuery,
+    classSearch,
+    includeProfessor,
+    pathname,
+    professorQuery,
+    professorSearch,
+    router,
+    searchParams,
+  ]);
+
+  const classInput = (
+    <>
+      <label htmlFor="note-class-search" className="form-label">
+        Search for a class
+      </label>
+      <input
+        id="note-class-search"
+        type="text"
+        placeholder="Class name..."
+        className="form-control mb-0"
+        value={classQuery}
+        onChange={(event) => setClassQuery(event.target.value)}
+      />
+    </>
+  );
+
+  if (!includeProfessor) return classInput;
 
   return (
-    <input
-      type="text"
-      placeholder={combined ? 'Search by class or professor...' : 'Class name...'}
-      aria-label={combined ? 'Search by class or professor' : 'Search for a class'}
-      className="form-control mb-0"
-      value={query}
-      onChange={(event) => setQuery(event.target.value)}
-    />
+    <div className="row g-3">
+      <div className="col-md-6">{classInput}</div>
+      <div className="col-md-6">
+        <label htmlFor="note-professor-search" className="form-label">
+          Search by professor
+        </label>
+        <input
+          id="note-professor-search"
+          type="text"
+          placeholder="Professor name..."
+          className="form-control mb-0"
+          value={professorQuery}
+          onChange={(event) => setProfessorQuery(event.target.value)}
+        />
+      </div>
+    </div>
   );
 };
 

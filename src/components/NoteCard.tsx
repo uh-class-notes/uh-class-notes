@@ -82,6 +82,11 @@ const NoteCard = ({
       className="card h-100 border-dark border-2 shadow-sm position-relative"
       style={{ borderRadius: '8px' }}
     >
+      <Link
+        href={`/notes/${id}`}
+        className="stretched-link text-dark text-decoration-none"
+        aria-label={`View ${title}`}
+      />
       <div className="card-header bg-white border-0 pb-0">
         <div className="d-flex justify-content-between align-items-center gap-2">
           <div className="text-truncate">
@@ -137,12 +142,6 @@ const NoteCard = ({
           position: 'relative',
         }}
       >
-        <Link
-          href={`/notes/${id}`}
-          className="stretched-link text-dark text-decoration-none"
-          aria-label={`View ${title}`}
-        />
-
         {isPdf ? (
           <iframe
             src={`/api/notes/${id}/file`}
