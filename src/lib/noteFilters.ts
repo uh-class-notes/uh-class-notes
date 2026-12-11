@@ -2,27 +2,22 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { formatSemesterName } from '@/lib/class-format';
 
-export type NoteFilterOptions = {
-  years: string[];
-  semesters: { year: string; semester: string }[];
-  subjcodes: string[];
-  courses: { subjcode: string; crsenumb: string }[];
-  sections: { subjcode: string; crsenumb: string; section: string }[];
-  registeredClassSections?: {
-    year: string;
-    semester: string;
-    subjcode: string;
-    crsenumb: string;
-    section: string;
-  }[];
-};
-
 export type RegisteredClassSection = {
   year: string;
   semester: string;
   subjcode: string;
   crsenumb: string;
   section: string;
+  noteCount: number;
+};
+
+export type NoteFilterOptions = {
+  years: string[];
+  semesters: { year: string; semester: string }[];
+  subjcodes: string[];
+  courses: { subjcode: string; crsenumb: string }[];
+  sections: { subjcode: string; crsenumb: string; section: string }[];
+  registeredClassSections?: RegisteredClassSection[];
 };
 
 export type NoteFilterValues = {
@@ -99,25 +94,54 @@ export async function getNoteFilterOptions(
   };
 }
 
-export async function getRegisteredClassSections(): Promise<
-  RegisteredClassSection[]
-> {
-  const rows = await prisma.offering.findMany({
-    select: {
-      seqnumb: true,
-      term: { select: { year: true, semester: true } },
-      course: { select: { subjcode: true, crsenumb: true } },
-    },
-  });
+export async function getRegisteredClassSections(
+  noteWhere: Prisma.NoteDataWhereInput = {},
+): Promise<RegisteredClassSection[]> {
+  const [rows, noteGroups] = await Promise.all([
+    prisma.offering.findMany({
+      select: {
+        seqnumb: true,
+        term: { select: { year: true, semester: true } },
+        course: { select: { subjcode: true, crsenumb: true } },
+      },
+    }),
+    prisma.noteData.groupBy({
+      by: ['semester', 'subjcode', 'crsenumb', 'section'],
+      where: noteWhere,
+      _count: { _all: true },
+    }),
+  ]);
+  const noteCounts = new Map(
+    noteGroups.map((group) => [
+      JSON.stringify([
+        group.semester,
+        group.subjcode,
+        group.crsenumb,
+        group.section,
+      ]),
+      group._count._all,
+    ]),
+  );
   const classSections = new Map<string, RegisteredClassSection>();
 
   for (const row of rows) {
+    const formattedSemester = formatSemesterName(row.term.semester);
+    const year = String(row.term.year);
     const classSection = {
-      year: String(row.term.year),
-      semester: formatSemesterName(row.term.semester),
+      year,
+      semester: formattedSemester,
       subjcode: row.course.subjcode,
       crsenumb: row.course.crsenumb,
       section: row.seqnumb,
+      noteCount:
+        noteCounts.get(
+          JSON.stringify([
+            `${formattedSemester} ${year}`,
+            row.course.subjcode,
+            row.course.crsenumb,
+            row.seqnumb,
+          ]),
+        ) ?? 0,
     };
     classSections.set(
       JSON.stringify([

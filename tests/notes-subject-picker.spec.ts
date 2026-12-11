@@ -1,10 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { prisma } from '../src/lib/prisma';
 import { parsePdfScheduleInfo } from '../src/lib/pdfSchedule';
 import {
   formatCourseNumber,
   formatSectionNumber,
 } from '../src/lib/class-format';
+import { getRegisteredClassSections } from '../src/lib/noteFilters';
+
+test.afterAll(async () => {
+  await prisma.$disconnect();
+});
 
 test('formats padded course numbers without truncating three-digit values', () => {
   expect(formatCourseNumber('210')).toBe('210');
@@ -24,6 +30,41 @@ test('PDF schedule parser extracts CRNs and semester', () => {
     semester: 'Fall',
     termCode: '10',
   });
+});
+
+test('class search options show whether public notes are available', async ({
+  page,
+}) => {
+  const classSection = (
+    await getRegisteredClassSections({ visibility: 'PUBLIC' })
+  ).find((option) => option.noteCount > 0);
+  test.skip(!classSection, 'No public notes match a registered class section.');
+
+  const { year, semester, subjcode, crsenumb, section } = classSection!;
+
+  const optionText = async (label: string, value: string) =>
+    page.getByLabel(label).locator('option').evaluateAll(
+      (options, optionValue) =>
+        options
+          .find((option) => option.getAttribute('value') === optionValue)
+          ?.textContent?.trim() ?? '',
+      value,
+    );
+
+  await page.goto('/notes');
+  await page.getByLabel('Year').selectOption(year);
+  await page.getByLabel('Semester').selectOption(semester);
+  expect(await optionText('Subject code', subjcode)).toBe(
+    `${subjcode} - Notes available`,
+  );
+  await page.getByLabel('Subject code').selectOption(subjcode);
+  expect(await optionText('Course number', crsenumb)).toBe(
+    `${formatCourseNumber(crsenumb)} - Notes available`,
+  );
+  await page.getByLabel('Course number').selectOption(crsenumb);
+  expect(await optionText('Section', section)).toBe(
+    `${formatSectionNumber(section)} - Notes available`,
+  );
 });
 
 test('PDF upload imports seeded CRNs into Saved view', async ({ page }) => {

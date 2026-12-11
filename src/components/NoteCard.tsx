@@ -86,6 +86,7 @@ const NoteCard = ({
         href={`/notes/${id}`}
         className="stretched-link text-dark text-decoration-none"
         aria-label={`View ${title}`}
+        style={{ position: 'absolute', inset: 0, zIndex: 1 }}
       />
       <div className="card-header bg-white border-0 pb-0">
         <div className="d-flex justify-content-between align-items-center gap-2">
