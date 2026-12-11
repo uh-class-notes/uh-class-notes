@@ -143,7 +143,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
       : {};
 
   // Professor filter (case-insensitive substring)
-  const professorFilter = !search && professor
+  const professorFilter = professor
     ? { instructor: { contains: professor, mode: 'insensitive' as const } }
     : {};
 
@@ -281,8 +281,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
           style={{ backgroundColor: 'rgb(224, 224, 224)' }}
         >
           <Col>
-            <p className="form-label">Search notes</p>
-            <NoteSearch combined />
+            <NoteSearch includeProfessor />
           </Col>
         </Row>
 

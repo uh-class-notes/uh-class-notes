@@ -379,6 +379,7 @@ test('notes and your notes can sort by newest or most upvotes', async ({
       semester: 'Fall 2027',
       subjcode: subjectCode,
       crsenumb: courseNumber,
+      instructor: 'Professor Patel',
       visibility: 'PUBLIC',
       textContent: 'Older note with more upvotes.',
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -391,6 +392,7 @@ test('notes and your notes can sort by newest or most upvotes', async ({
       semester: 'Fall 2027',
       subjcode: subjectCode,
       crsenumb: courseNumber,
+      instructor: 'Professor Kim',
       visibility: 'PUBLIC',
       textContent: 'Newer note with fewer upvotes.',
       createdAt: new Date('2026-01-02T00:00:00.000Z'),
@@ -408,6 +410,15 @@ test('notes and your notes can sort by newest or most upvotes', async ({
 
   try {
     await signIn(page, author!.email, userPassword);
+
+    await page.goto(
+      `/notes?course=${courseFilter}&professor=${encodeURIComponent('Patel')}`,
+    );
+    await expect(page.getByLabel('Search for a class')).toHaveValue(
+      `${subjectCode} ${courseNumber}`,
+    );
+    await expect(page.getByLabel('Search by professor')).toHaveValue('Patel');
+    await expect(page.locator('article h2')).toHaveText([olderTitle]);
 
     await page.goto(`/notes?course=${courseFilter}`);
     await expect(page.getByLabel('Sort by')).toHaveValue('time');
@@ -662,11 +673,18 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
     await page.goto('/notes');
     const noteCard = page.locator('article').filter({ hasText: note!.title });
     await expect(noteCard).toBeVisible();
+    await noteCard
+      .getByRole('link', { name: `View ${note!.title}` })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/notes/${note!.id}$`));
+    await page.goto('/notes');
+    await expect(noteCard).toBeVisible();
 
     const voteButton = noteCard.getByRole('button', {
       name: 'Upvote this note',
     });
     await voteButton.click();
+    await expect(page).toHaveURL(/\/notes$/);
     await expect(
       noteCard.getByRole('button', { name: 'Remove vote' }),
     ).toHaveAttribute('aria-pressed', 'true');
@@ -722,6 +740,7 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
       .toBe((ownerCreditsBefore?.upvoteCredits ?? 0) + 1);
 
     await noteCard.getByRole('button', { name: 'Bookmark note' }).click();
+    await expect(page).toHaveURL(/\/notes$/);
     await expect(
       noteCard.getByRole('button', { name: 'Remove bookmark' }),
     ).toHaveAttribute('aria-pressed', 'true');

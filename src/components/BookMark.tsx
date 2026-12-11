@@ -48,7 +48,12 @@ export default function BookmarkButton({ noteId, initialBookmarked }: Props) {
         aria-pressed={bookmarked}
         aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark note'}
         title={bookmarked ? 'Remove bookmark' : 'Bookmark note'}
-        style={{ width: '24px', height: '24px' }}
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          width: '24px',
+          height: '24px',
+        }}
       >
         {bookmarked ? (
           <BookmarkFill style={{ width: '16px', height: '16px' }} />
