@@ -411,13 +411,19 @@ test('notes and your notes can sort by newest or most upvotes', async ({
   try {
     await signIn(page, author!.email, userPassword);
 
-    await page.goto(
-      `/notes?course=${courseFilter}&professor=${encodeURIComponent('Patel')}`,
-    );
-    await expect(page.getByLabel('Search for a class')).toHaveValue(
+    await page.goto(`/notes?search=${courseFilter}`);
+    await expect(page.getByLabel('Search by class or professor')).toHaveValue(
       `${subjectCode} ${courseNumber}`,
     );
-    await expect(page.getByLabel('Search by professor')).toHaveValue('Patel');
+    await expect(page.locator('article h2')).toHaveText([
+      newerTitle,
+      olderTitle,
+    ]);
+
+    await page.goto(`/notes?search=${encodeURIComponent('patel')}`);
+    await expect(page.getByLabel('Search by class or professor')).toHaveValue(
+      'patel',
+    );
     await expect(page.locator('article h2')).toHaveText([olderTitle]);
 
     await page.goto(`/notes?course=${courseFilter}`);

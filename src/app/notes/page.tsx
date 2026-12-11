@@ -147,12 +147,41 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
     ? { instructor: { contains: professor, mode: 'insensitive' as const } }
     : {};
 
-  const combinedSearchFilter = search
+  const searchTerms = search?.trim().split(/\s+/).filter(Boolean) ?? [];
+  const firstSearchTerm = searchTerms[0];
+  const secondSearchTerm = searchTerms[1] ?? firstSearchTerm;
+  const normalizedSearch = searchTerms.join(' ');
+  const combinedSearchFilter = firstSearchTerm
     ? {
         OR: [
-          { subjcode: { contains: search, mode: 'insensitive' as const } },
-          { crsenumb: { contains: search, mode: 'insensitive' as const } },
-          { instructor: { contains: search, mode: 'insensitive' as const } },
+          {
+            subjcode: {
+              contains: firstSearchTerm,
+              mode: 'insensitive' as const,
+            },
+            crsenumb: {
+              contains: secondSearchTerm,
+              mode: 'insensitive' as const,
+            },
+          },
+          {
+            subjcode: {
+              contains: normalizedSearch,
+              mode: 'insensitive' as const,
+            },
+          },
+          {
+            crsenumb: {
+              contains: normalizedSearch,
+              mode: 'insensitive' as const,
+            },
+          },
+          {
+            instructor: {
+              contains: normalizedSearch,
+              mode: 'insensitive' as const,
+            },
+          },
         ],
       }
     : {};
@@ -281,7 +310,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
           style={{ backgroundColor: 'rgb(224, 224, 224)' }}
         >
           <Col>
-            <NoteSearch includeProfessor />
+            <NoteSearch combined />
           </Col>
         </Row>
 
