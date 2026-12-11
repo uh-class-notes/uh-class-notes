@@ -82,12 +82,6 @@ const NoteCard = ({
       className="card h-100 border-dark border-2 shadow-sm position-relative"
       style={{ borderRadius: '8px' }}
     >
-      <Link
-        href={`/notes/${id}`}
-        className="stretched-link text-dark text-decoration-none"
-        aria-label={`View ${title}`}
-        style={{ position: 'absolute', inset: 0, zIndex: 1 }}
-      />
       <div className="card-header bg-white border-0 pb-0">
         <div className="d-flex justify-content-between align-items-center gap-2">
           <div className="text-truncate">
@@ -97,6 +91,18 @@ const NoteCard = ({
           <span className="text-nowrap">{formatNoteDate(noteDate)}</span>
         </div>
       </div>
+      <Link
+        href={`/notes/${id}`}
+        className="stretched-link text-dark text-decoration-none"
+        aria-label={`View ${title}`}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 1,
+          borderRadius: 'inherit',
+          overflow: 'hidden',
+        }}
+      />
       <div className="d-flex align-items-center justify-content-between gap-2 px-3 pt-2">
         <h2
           className="h5 mb-0"
