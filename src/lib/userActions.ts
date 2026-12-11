@@ -16,7 +16,7 @@ export async function createUser(credentials: {
     typeof credentials.email !== 'string' ||
     !isHawaiiEduEmail(credentials.email)
   ) {
-    throw new Error('Only @hawaii.edu email addresses can register.');
+    throw new Error('Only @hawaii.edu email addresses are accepted.');
   }
   if (
     typeof credentials.password !== 'string' ||

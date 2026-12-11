@@ -1,9 +1,16 @@
-
-import NextAuth, { type DefaultSession } from 'next-auth';
+import NextAuth, { CredentialsSignin, type DefaultSession } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { prisma } from './prisma';
 import bcrypt from 'bcrypt';
 import { normalizeEmailAddress } from './email-validation';
+
+class InvalidCredentialsError extends CredentialsSignin {
+  code = 'invalid_credentials';
+}
+
+class EmailNotVerifiedError extends CredentialsSignin {
+  code = 'email_not_verified';
+}
 
 declare module 'next-auth' {
   interface Session {
@@ -28,14 +35,20 @@ export const { auth, signIn, signOut, handlers } = NextAuth({
           typeof credentials.email !== 'string' ||
           typeof credentials.password !== 'string'
         ) {
-          return null;
+          throw new InvalidCredentialsError();
         }
         const user = await prisma.user.findUnique({
           where: { email: normalizeEmailAddress(credentials.email) },
         });
-        if (!user || typeof user.password !== 'string') return null;
-        const isValid = await bcrypt.compare(credentials.password, user.password);
-        if (!isValid || !user.emailVerifiedAt) return null;
+        if (!user || typeof user.password !== 'string') {
+          throw new InvalidCredentialsError();
+        }
+        const isValid = await bcrypt.compare(
+          credentials.password,
+          user.password,
+        );
+        if (!isValid) throw new InvalidCredentialsError();
+        if (!user.emailVerifiedAt) throw new EmailNotVerifiedError();
         // Return user object for session
         return {
           id: user.id.toString(),

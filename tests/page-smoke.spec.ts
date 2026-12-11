@@ -23,6 +23,22 @@ test('sign-up page validates mismatched passwords without submitting', async ({
   await expect(page.getByText('Confirm Password does not match')).toBeVisible();
 });
 
+test('sign-up explains that only UH email addresses are accepted', async ({
+  page,
+}) => {
+  await page.goto('/auth/signup');
+  await page.locator('input[type="email"]').fill('student@example.com');
+  await page.locator('input[type="password"]').nth(0).fill('password1');
+  await page.locator('input[type="password"]').nth(1).fill('password1');
+  await page.getByRole('button', { name: 'Register' }).click();
+
+  await expect(
+    page.getByText('Only @hawaii.edu email addresses are accepted.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
 test('change-password page renders its form', async ({ page }) => {
   await page.goto('/auth/change-password');
 

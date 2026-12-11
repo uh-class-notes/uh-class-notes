@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { canUserAccessNote } from '@/lib/noteAccess';
 
 export async function GET(
   request: Request,
@@ -29,11 +30,14 @@ export async function GET(
     if (!session?.user?.email) {
       return new Response('Not found', { status: 404 });
     }
-    const owner = await prisma.user.findUnique({
+    const viewer = await prisma.user.findUnique({
       where: { email: session.user.email },
       select: { id: true },
     });
-    if (!owner || owner.id !== note.userId) {
+    if (!viewer || !(await canUserAccessNote(
+      { id: noteId, userId: note.userId, visibility: note.visibility },
+      viewer.id,
+    ))) {
       return new Response('Not found', { status: 404 });
     }
   }
