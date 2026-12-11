@@ -1,8 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { Role, NoteVisibility } from '@prisma/client';
+import { Role } from '@prisma/client';
 import { auth } from '@/lib/auth';
+import { canUserAccessNote } from '@/lib/noteAccess';
 import { prisma } from '@/lib/prisma';
 
 type ReportResult =
@@ -30,13 +31,11 @@ export async function reportNote(noteId: number): Promise<ReportResult> {
 
   const note = await prisma.noteData.findUnique({
     where: { id: noteId },
-    select: { userId: true, visibility: true },
+    select: { id: true, userId: true, visibility: true },
   });
   if (
     !note ||
-    (note.visibility !== NoteVisibility.PUBLIC &&
-      note.userId !== user.id &&
-      user.role !== Role.ADMIN)
+    (user.role !== Role.ADMIN && !(await canUserAccessNote(note, user.id)))
   ) {
     return { success: false, message: 'This note is not available to report.' };
   }

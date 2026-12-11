@@ -7,8 +7,8 @@ import {
   ListGroupItem,
 } from 'react-bootstrap';
 import { PersonPlus } from 'react-bootstrap-icons';
-import { NoteVisibility } from '@prisma/client';
 import GroupInviteForm from '@/components/GroupInviteForm';
+import GroupNotesSelector from '@/components/GroupNotesSelector';
 import NoteCard from '@/components/NoteCard';
 import { formatCourseNumber } from '@/lib/class-format';
 import { getNoteImage } from '@/lib/noteImage';
@@ -43,22 +43,33 @@ const GroupViewPage = async ({ params }: GroupViewProps) => {
         include: { user: { select: { id: true, email: true } } },
         orderBy: { joinedAt: 'asc' },
       },
+      sharedNotes: {
+        include: {
+          note: {
+            include: { user: { select: { email: true } } },
+          },
+          addedBy: { select: { id: true, email: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      },
     },
   });
   if (!group) notFound();
 
-  const notes = await prisma.noteData.findMany({
+  const availableNotes = await prisma.noteData.findMany({
     where: {
-      userId: { in: group.members.map((member) => member.userId) },
-      OR: [
-        { visibility: NoteVisibility.PUBLIC },
-        { userId: user.id },
-      ],
-    },
-    include: {
-      user: { select: { email: true } },
+      userId: user.id,
+      id: { notIn: group.sharedNotes.map(({ noteId }) => noteId) },
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: {
+      id: true,
+      title: true,
+      subjcode: true,
+      crsenumb: true,
+      semester: true,
+      visibility: true,
+    },
   });
 
   return (
@@ -94,13 +105,30 @@ const GroupViewPage = async ({ params }: GroupViewProps) => {
           </Col>
         </Row>
 
+        <GroupNotesSelector
+          groupId={group.id}
+          currentUserId={user.id}
+          isGroupOwner={group.ownerId === user.id}
+          availableNotes={availableNotes}
+          sharedNotes={group.sharedNotes.map(({ note, addedBy }) => ({
+            id: note.id,
+            title: note.title,
+            subjcode: note.subjcode,
+            crsenumb: note.crsenumb,
+            semester: note.semester,
+            visibility: note.visibility,
+            addedById: addedBy.id,
+            addedByEmail: addedBy.email,
+          }))}
+        />
+
         <section>
-          <h2 className="mb-3">Group Notes</h2>
-          {notes.length === 0 ? (
-            <p>No public notes from group members yet.</p>
+          <h2 className="mb-3" id="group-notes-heading">Group Notes</h2>
+          {group.sharedNotes.length === 0 ? (
+            <p>No notes have been added to this group yet.</p>
           ) : (
-            <Row xs={1} md={2} lg={3} className="g-4">
-              {notes.map((note) => (
+            <Row xs={1} md={2} lg={3} className="g-4" id="group-notes-list">
+              {group.sharedNotes.map(({ note }) => (
                 <Col key={note.id}>
                   <NoteCard
                     id={note.id}

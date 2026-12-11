@@ -49,6 +49,13 @@ Google accounts; see [Google's App Password instructions][google-app-passwords].
 
 [google-app-passwords]: https://support.google.com/accounts/answer/185833
 
+## Group notes
+
+Group members can explicitly add their own notes to a study group. A group
+displays only notes shared with it. Sharing a private note grants that group's
+members access until the note is removed from the group. Apply the
+`add_group_notes` database migration before deploying this feature.
+
 ## Available Commands
 
 | Command | Description |

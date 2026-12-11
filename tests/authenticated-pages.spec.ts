@@ -357,6 +357,122 @@ test('private notes are unavailable to anonymous and other signed-in users', asy
   }
 });
 
+test('group members can see only notes explicitly shared with their group', async ({
+  page,
+}) => {
+  const member = await prisma.user.findUnique({
+    where: { email: adminEmail },
+    select: { id: true, email: true },
+  });
+  test.skip(!member, 'The seeded admin account is required.');
+
+  const owner = await createTemporaryUser();
+  test.skip(!owner, `Seeded test user ${userEmail} is not available.`);
+
+  const selectedTitle = `Playwright shared note ${Date.now()}`;
+  const unselectedTitle = `Playwright unshared note ${Date.now()}`;
+  let groupId: number | null = null;
+
+  try {
+    const [selectedNote, unselectedNote] = await Promise.all([
+      prisma.noteData.create({
+        data: {
+          title: selectedTitle,
+          userId: owner!.id,
+          semester: 'Fall 2027',
+          subjcode: 'ICS',
+          crsenumb: '1010',
+          visibility: 'PRIVATE',
+          textContent: 'Explicitly shared with this group.',
+        },
+        select: { id: true },
+      }),
+      prisma.noteData.create({
+        data: {
+          title: unselectedTitle,
+          userId: owner!.id,
+          semester: 'Fall 2027',
+          subjcode: 'ICS',
+          crsenumb: '1010',
+          visibility: 'PRIVATE',
+          textContent: 'This note was not shared.',
+        },
+        select: { id: true },
+      }),
+    ]);
+
+    const group = await prisma.studyGroup.create({
+      data: {
+        name: `Playwright shared notes group ${Date.now()}`,
+        ownerId: owner!.id,
+        members: {
+          create: [
+            { userId: owner!.id, role: 'OWNER' },
+            { userId: member!.id, role: 'MEMBER' },
+          ],
+        },
+      },
+    });
+    groupId = group.id;
+
+    await signIn(page, owner!.email, userPassword);
+    await page.goto(`/groups/${group.id}`);
+    const noteSearch = page.getByLabel('Search your notes');
+    await noteSearch.fill(selectedTitle);
+    await expect(page.getByText('Showing 1 of 2 notes')).toBeVisible();
+    await page.getByLabel(selectedTitle).check();
+    await noteSearch.fill('no matching note');
+    await expect(page.getByText('1 selected')).toBeVisible();
+    await noteSearch.fill('');
+    await page.getByRole('button', { name: 'Add 1 note' }).click();
+
+    await expect(
+      prisma.studyGroupNote.findUnique({
+        where: {
+          groupId_noteId: { groupId: group.id, noteId: selectedNote.id },
+        },
+        select: { addedById: true },
+      }),
+    ).resolves.toEqual({ addedById: owner!.id });
+
+    const groupNotes = page.locator('#group-notes-list');
+    await expect(groupNotes.locator('article')).toHaveCount(1);
+    await expect(
+      groupNotes.getByRole('heading', { name: selectedTitle }),
+    ).toBeVisible();
+    await expect(groupNotes).not.toContainText(unselectedTitle);
+
+    await page.context().clearCookies();
+    await signIn(page, member!.email, adminPassword);
+    await page.goto(`/groups/${group.id}`);
+    await expect(
+      page.locator('#group-notes-list').getByRole('heading', {
+        name: selectedTitle,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', {
+        name: `Remove ${selectedTitle} from group`,
+      }),
+    ).toHaveCount(0);
+
+    await page.goto(`/notes/${selectedNote.id}`);
+    await expect(
+      page.getByText('Explicitly shared with this group.'),
+    ).toBeVisible();
+    const unsharedResponse = await page.goto(`/notes/${unselectedNote.id}`);
+    expect(unsharedResponse?.status()).toBe(404);
+  } finally {
+    if (groupId !== null) {
+      await prisma.studyGroup.deleteMany({ where: { id: groupId } });
+    }
+    await prisma.noteData.deleteMany({
+      where: { userId: owner!.id, title: { in: [selectedTitle, unselectedTitle] } },
+    });
+    await prisma.user.delete({ where: { id: owner!.id } });
+  }
+});
+
 test('notes and your notes can sort by newest or most upvotes', async ({
   page,
 }) => {
@@ -606,6 +722,20 @@ test('email-verification token is single-use', async ({ page }) => {
 
   try {
     await page.goto(`/auth/verify-email?token=${token}`);
+    await expect(page).toHaveURL(
+      new RegExp(`/auth/verify-email/confirm\\?token=${token}$`),
+    );
+    await expect(
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: { emailVerifiedAt: true },
+      }),
+    ).resolves.toMatchObject({ emailVerifiedAt: null });
+    await expect(
+      prisma.emailVerificationToken.findUnique({ where: { tokenHash } }),
+    ).resolves.not.toBeNull();
+
+    await page.getByRole('button', { name: 'Confirm email address' }).click();
     await expect(page).toHaveURL(/\/auth\/verification-result\?status=success$/);
     await expect(page.getByText('Your email is verified.')).toBeVisible();
     await expect(
@@ -620,6 +750,56 @@ test('email-verification token is single-use', async ({ page }) => {
 
     await page.goto(`/auth/verify-email?token=${token}`);
     await expect(page).toHaveURL(/\/auth\/verification-result\?status=invalid$/);
+  } finally {
+    await prisma.user.delete({ where: { id: user.id } });
+  }
+});
+
+test('sign-in distinguishes pending accounts from invalid credentials', async ({
+  page,
+}) => {
+  const templateUser = await prisma.user.findUnique({
+    where: { email: userEmail },
+    select: { password: true },
+  });
+  test.skip(!templateUser, `Seeded test user ${userEmail} is not available.`);
+
+  const email = `playwright-${randomBytes(8).toString('hex')}@hawaii.edu`;
+  const user = await prisma.user.create({
+    data: { email, password: templateUser!.password, emailVerifiedAt: null },
+    select: { id: true },
+  });
+
+  try {
+    await page.goto('/auth/signin');
+    await page.locator('input[name="email"]').fill(email);
+    await page.locator('input[name="password"]').fill(userPassword);
+    await page.getByRole('button', { name: 'Signin' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'click the link before signing in',
+    );
+
+    await page.locator('input[name="password"]').fill('incorrect-password');
+    await page.getByRole('button', { name: 'Signin' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      "Email or password is incorrect. If you don't have an account",
+    );
+
+    await page.locator('input[name="email"]').fill(
+      `missing-${randomBytes(8).toString('hex')}@hawaii.edu`,
+    );
+    await page.locator('input[name="password"]').fill(userPassword);
+    await page.getByRole('button', { name: 'Signin' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      "Email or password is incorrect. If you don't have an account",
+    );
+
+    await expect(
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: { emailVerifiedAt: true },
+      }),
+    ).resolves.toMatchObject({ emailVerifiedAt: null });
   } finally {
     await prisma.user.delete({ where: { id: user.id } });
   }

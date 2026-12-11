@@ -35,7 +35,7 @@ const SignUp = () => {
       .email('Email is invalid')
       .test(
         'hawaii-edu-domain',
-        'Use your @hawaii.edu email address.',
+        'Only @hawaii.edu email addresses are accepted.',
         (value) => !value || isHawaiiEduEmail(value),
       ),
     password: Yup.string()
@@ -106,6 +106,10 @@ const SignUp = () => {
                           {...register('email')}
                           className={`form-control ${errors.email ? 'is-invalid' : ''}`}
                         />
+                        <Form.Text className="text-muted d-block">
+                          Sign-up only accepts UH email addresses ending in
+                          @hawaii.edu.
+                        </Form.Text>
                         <div
                           className={`invalid-feedback ${errors.email ? 'd-block' : ''}`}
                           role={errors.email ? 'alert' : undefined}

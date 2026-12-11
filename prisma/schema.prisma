@@ -51,6 +51,7 @@ model User {
   emailVerificationToken EmailVerificationToken?
   ownedGroups            StudyGroup[]            @relation("StudyGroupOwner")
   groupMemberships       StudyGroupMember[]
+  addedGroupNotes        StudyGroupNote[]
   sentInvites            StudyGroupInvite[]      @relation("StudyGroupInviteSender")
   receivedInvites        StudyGroupInvite[]      @relation("StudyGroupInviteReceiver")
 }
@@ -73,6 +74,7 @@ model StudyGroup {
   owner       User               @relation("StudyGroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   members     StudyGroupMember[]
   invites     StudyGroupInvite[]
+  sharedNotes StudyGroupNote[]
 
   @@index([ownerId])
 }
@@ -104,6 +106,20 @@ model StudyGroupInvite {
 
   @@unique([groupId, inviteeId])
   @@index([inviteeId, status])
+}
+
+model StudyGroupNote {
+  groupId   Int
+  noteId    Int
+  addedById Int
+  createdAt DateTime   @default(now())
+  group     StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  note      NoteData   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  addedBy   User       @relation(fields: [addedById], references: [id], onDelete: Cascade)
+
+  @@id([groupId, noteId])
+  @@index([noteId])
+  @@index([addedById])
 }
 
 model Offering {
@@ -183,28 +199,29 @@ model SavedNoteClass {
 }
 
 model NoteData {
-  id           Int            @id @default(autoincrement())
-  title        String
-  userId       Int
-  semester     String
-  subjcode     String
-  crsenumb     String
-  section      String?
-  instructor   String?
-  noteDate     DateTime?      @db.Date
-  createdAt    DateTime?      @default(now())
-  updatedAt    DateTime?      @default(now()) @updatedAt
-  visibility   NoteVisibility @default(PUBLIC)
-  fileData     Bytes?         @db.ByteA
-  fileName     String?
-  fileMimeType String?
-  imageUrl     String?
-  textContent  String?
-  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  votes        NoteVote[]
-  bookmarks    NoteBookmark[]
-  reports      NoteReport[]
-  voteCredits  VoteCredit[]
+  id              Int              @id @default(autoincrement())
+  title           String
+  userId          Int
+  semester        String
+  subjcode        String
+  crsenumb        String
+  section         String?
+  instructor      String?
+  noteDate        DateTime?        @db.Date
+  createdAt       DateTime?        @default(now())
+  updatedAt       DateTime?        @default(now()) @updatedAt
+  visibility      NoteVisibility   @default(PUBLIC)
+  fileData        Bytes?           @db.ByteA
+  fileName        String?
+  fileMimeType    String?
+  imageUrl        String?
+  textContent     String?
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes           NoteVote[]
+  bookmarks       NoteBookmark[]
+  reports         NoteReport[]
+  voteCredits     VoteCredit[]
+  studyGroupNotes StudyGroupNote[]
 
   @@index([userId])
   @@index([semester, subjcode, crsenumb])

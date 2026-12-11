@@ -25,6 +25,20 @@ function readId(formData: FormData, field: string) {
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
+function readIds(formData: FormData, field: string) {
+  const values = formData.getAll(field);
+  const ids: number[] = [];
+
+  for (const value of values) {
+    if (typeof value !== 'string') return null;
+    const id = Number(value);
+    if (!Number.isSafeInteger(id) || id < 1) return null;
+    ids.push(id);
+  }
+
+  return [...new Set(ids)];
+}
+
 export async function createGroup(formData: FormData) {
   const user = await getCurrentUser();
   const name = readText(formData, 'name');
@@ -131,6 +145,95 @@ export async function inviteToGroup(formData: FormData) {
   revalidatePath('/groups');
   revalidatePath(`/groups/${groupId}`);
   return { success: true as const, message: 'Invitation sent.' };
+}
+
+export async function addNotesToGroup(formData: FormData) {
+  const user = await getCurrentUser();
+  const groupId = readId(formData, 'groupId');
+  const noteIds = readIds(formData, 'noteIds');
+  if (!groupId || !noteIds?.length) {
+    return { success: false as const, message: 'Select at least one note.' };
+  }
+
+  const membership = await prisma.studyGroupMember.findUnique({
+    where: { groupId_userId: { groupId, userId: user.id } },
+    select: { id: true },
+  });
+  if (!membership) {
+    return {
+      success: false as const,
+      message: 'You are not a member of this group.',
+    };
+  }
+
+  const ownedNotes = await prisma.noteData.findMany({
+    where: { id: { in: noteIds }, userId: user.id },
+    select: { id: true },
+  });
+  if (ownedNotes.length !== noteIds.length) {
+    return {
+      success: false as const,
+      message: 'You can only add notes that you own.',
+    };
+  }
+
+  await prisma.studyGroupNote.createMany({
+    data: noteIds.map((noteId) => ({
+      groupId,
+      noteId,
+      addedById: user.id,
+    })),
+    skipDuplicates: true,
+  });
+
+  revalidatePath(`/groups/${groupId}`);
+  return { success: true as const, message: 'Selected notes added to the group.' };
+}
+
+export async function removeNoteFromGroup(formData: FormData) {
+  const user = await getCurrentUser();
+  const groupId = readId(formData, 'groupId');
+  const noteId = readId(formData, 'noteId');
+  if (!groupId || !noteId) {
+    return { success: false as const, message: 'Invalid group note.' };
+  }
+
+  const membership = await prisma.studyGroupMember.findUnique({
+    where: { groupId_userId: { groupId, userId: user.id } },
+    select: { id: true },
+  });
+  if (!membership) {
+    return {
+      success: false as const,
+      message: 'You are not a member of this group.',
+    };
+  }
+
+  const group = await prisma.studyGroup.findUnique({
+    where: { id: groupId },
+    select: { ownerId: true },
+  });
+  if (!group) {
+    return { success: false as const, message: 'Group not found.' };
+  }
+
+  const deleted = await prisma.studyGroupNote.deleteMany({
+    where: {
+      groupId,
+      noteId,
+      ...(group.ownerId === user.id ? {} : { addedById: user.id }),
+    },
+  });
+  if (deleted.count === 0) {
+    return {
+      success: false as const,
+      message: 'You cannot remove this note from the group.',
+    };
+  }
+
+  revalidatePath(`/groups/${groupId}`);
+  revalidatePath(`/notes/${noteId}`);
+  return { success: true as const, message: 'Note removed from the group.' };
 }
 
 export async function respondToInvite(formData: FormData) {
