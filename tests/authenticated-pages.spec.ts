@@ -12,6 +12,11 @@ const userEmail = process.env.E2E_USER_EMAIL ?? 'john@foo.com';
 const userPassword = process.env.E2E_USER_PASSWORD ?? 'changeme';
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? 'admin@foo.com';
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? 'changeme';
+const testRunId = randomBytes(8).toString('hex');
+
+function temporaryEmail(domain = 'example.com') {
+  return `playwright-${testRunId}-${randomBytes(8).toString('hex')}@${domain}`;
+}
 
 async function createTemporaryUser(upvoteCredits = 0) {
   const templateUser = await prisma.user.findUnique({
@@ -22,7 +27,7 @@ async function createTemporaryUser(upvoteCredits = 0) {
 
   return prisma.user.create({
     data: {
-      email: `playwright-${randomBytes(8).toString('hex')}@example.com`,
+      email: temporaryEmail(),
       password: templateUser.password,
       emailVerifiedAt: new Date(),
       upvoteCredits,
@@ -33,7 +38,7 @@ async function createTemporaryUser(upvoteCredits = 0) {
 
 test.afterAll(async () => {
   await prisma.user.deleteMany({
-    where: { email: { startsWith: 'playwright-' } },
+    where: { email: { startsWith: `playwright-${testRunId}-` } },
   });
   await prisma.$disconnect();
 });
@@ -417,6 +422,9 @@ test('group members can see only notes explicitly shared with their group', asyn
 
     await signIn(page, owner!.email, userPassword);
     await page.goto(`/groups/${group.id}`);
+    await page
+      .getByRole('button', { name: 'Add your notes to this group' })
+      .click();
     const noteSearch = page.getByLabel('Search your notes');
     await noteSearch.fill(selectedTitle);
     await expect(page.getByText('Showing 1 of 2 notes')).toBeVisible();
@@ -707,7 +715,7 @@ test('email-verification token is single-use', async ({ page }) => {
 
   const token = randomBytes(32).toString('hex');
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const email = `playwright-${randomBytes(8).toString('hex')}@hawaii.edu`;
+  const email = temporaryEmail('hawaii.edu');
   const user = await prisma.user.create({
     data: { email, password: templateUser!.password, emailVerifiedAt: null },
     select: { id: true },
@@ -764,24 +772,23 @@ test('sign-in distinguishes pending accounts from invalid credentials', async ({
   });
   test.skip(!templateUser, `Seeded test user ${userEmail} is not available.`);
 
-  const email = `playwright-${randomBytes(8).toString('hex')}@hawaii.edu`;
+  const email = temporaryEmail('hawaii.edu');
   const user = await prisma.user.create({
     data: { email, password: templateUser!.password, emailVerifiedAt: null },
     select: { id: true },
   });
 
   try {
+    const errorAlert = page.locator('.alert-danger[role="alert"]');
     await page.goto('/auth/signin');
     await page.locator('input[name="email"]').fill(email);
     await page.locator('input[name="password"]').fill(userPassword);
     await page.getByRole('button', { name: 'Signin' }).click();
-    await expect(page.getByRole('alert')).toContainText(
-      'click the link before signing in',
-    );
+    await expect(errorAlert).toContainText('click the link before signing in');
 
     await page.locator('input[name="password"]').fill('incorrect-password');
     await page.getByRole('button', { name: 'Signin' }).click();
-    await expect(page.getByRole('alert')).toContainText(
+    await expect(errorAlert).toContainText(
       "Email or password is incorrect. If you don't have an account",
     );
 
@@ -790,7 +797,7 @@ test('sign-in distinguishes pending accounts from invalid credentials', async ({
     );
     await page.locator('input[name="password"]').fill(userPassword);
     await page.getByRole('button', { name: 'Signin' }).click();
-    await expect(page.getByRole('alert')).toContainText(
+    await expect(errorAlert).toContainText(
       "Email or password is incorrect. If you don't have an account",
     );
 
