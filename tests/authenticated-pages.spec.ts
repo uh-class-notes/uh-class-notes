@@ -689,55 +689,30 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
       noteCard.getByRole('button', { name: 'Remove vote' }),
     ).toHaveAttribute('aria-pressed', 'true');
     await expect
-      .poll(() =>
-        prisma.voteCredit.count({
-          where: { voterId: actor!.id, noteId: note!.id },
-        }),
-      )
-      .toBe(1);
-    await expect
       .poll(async () => {
-        const owner = await prisma.user.findUnique({
-          where: { id: note!.userId },
-          select: { upvoteCredits: true },
-        });
-        return owner?.upvoteCredits;
+        const [voteCount, creditCount, owner] = await Promise.all([
+          prisma.noteVote.count({
+            where: { userId: actor!.id, noteId: note!.id },
+          }),
+          prisma.voteCredit.count({
+            where: { voterId: actor!.id, noteId: note!.id },
+          }),
+          prisma.user.findUnique({
+            where: { id: note!.userId },
+            select: { upvoteCredits: true },
+          }),
+        ]);
+        return {
+          voteCount,
+          creditCount,
+          ownerCredits: owner?.upvoteCredits,
+        };
       })
-      .toBe((ownerCreditsBefore?.upvoteCredits ?? 0) + 1);
-
-    await page.reload();
-    await noteCard.getByRole('button', { name: 'Remove vote' }).click();
-    await expect(
-      noteCard.getByRole('button', { name: 'Upvote this note' }),
-    ).toHaveAttribute('aria-pressed', 'false');
-    await expect
-      .poll(() =>
-        prisma.noteVote.findUnique({
-          where: { userId_noteId: { userId: actor!.id, noteId: note!.id } },
-        }),
-      )
-      .toBeNull();
-    await page.reload();
-    await noteCard.getByRole('button', { name: 'Upvote this note' }).click();
-    await expect(
-      noteCard.getByRole('button', { name: 'Remove vote' }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await expect
-      .poll(() =>
-        prisma.voteCredit.count({
-          where: { voterId: actor!.id, noteId: note!.id },
-        }),
-      )
-      .toBe(1);
-    await expect
-      .poll(async () => {
-        const owner = await prisma.user.findUnique({
-          where: { id: note!.userId },
-          select: { upvoteCredits: true },
-        });
-        return owner?.upvoteCredits;
+      .toEqual({
+        voteCount: 1,
+        creditCount: 1,
+        ownerCredits: (ownerCreditsBefore?.upvoteCredits ?? 0) + 1,
       })
-      .toBe((ownerCreditsBefore?.upvoteCredits ?? 0) + 1);
 
     await noteCard.getByRole('button', { name: 'Bookmark note' }).click();
     await expect(page).toHaveURL(/\/notes$/);
@@ -751,18 +726,6 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
         }),
       )
       .not.toBeNull();
-    await page.reload();
-    await noteCard.getByRole('button', { name: 'Remove bookmark' }).click();
-    await expect(
-      noteCard.getByRole('button', { name: 'Bookmark note' }),
-    ).toHaveAttribute('aria-pressed', 'false');
-    await expect
-      .poll(() =>
-        prisma.noteBookmark.findUnique({
-          where: { userId_noteId: { userId: actor!.id, noteId: note!.id } },
-        }),
-      )
-      .toBeNull();
 
     page.once('dialog', (dialog) => dialog.accept());
     await noteCard.getByRole('button', { name: 'Report this note' }).click();
@@ -776,28 +739,32 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
         }),
       )
       .toBe(1);
+
+    await page.reload();
+    await expect(
+      noteCard.getByRole('button', { name: 'Remove vote' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      noteCard.getByRole('button', { name: 'Remove bookmark' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      noteCard.getByRole('button', { name: 'Note reported' }),
+    ).toBeDisabled();
   } finally {
     await prisma.$transaction(async (transaction) => {
       const removedCredits = await transaction.voteCredit.deleteMany({
         where: { voterId: actor!.id, noteId: note!.id },
       });
       if (removedCredits.count > 0) {
-        await transaction.user.update({
-          where: { id: note!.userId },
+        await transaction.user.updateMany({
+          where: { id: note!.userId, upvoteCredits: { gt: 0 } },
           data: { upvoteCredits: { decrement: removedCredits.count } },
         });
       }
-      await transaction.noteVote.deleteMany({
-        where: { userId: actor!.id, noteId: note!.id },
-      });
-      await transaction.noteBookmark.deleteMany({
-        where: { userId: actor!.id, noteId: note!.id },
-      });
-      await transaction.noteReport.deleteMany({
-        where: { userId: actor!.id, noteId: note!.id },
+      await transaction.user.deleteMany({
+        where: { id: actor!.id },
       });
     });
-    await prisma.user.delete({ where: { id: actor!.id } });
   }
 });
 

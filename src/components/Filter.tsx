@@ -5,7 +5,10 @@ import { useState } from 'react';
 import { Button } from 'react-bootstrap';
 import { Bookmark, BookmarkFill, Trash3 } from 'react-bootstrap-icons';
 import { formatCourseNumber, formatSectionNumber } from '@/lib/class-format';
-import type { NoteFilterOptions } from '@/lib/noteFilters';
+import type {
+  NoteFilterOptions,
+  RegisteredClassSection,
+} from '@/lib/noteFilters';
 import type {
   NoteClassFilter,
   SavedNoteClassFilter,
@@ -81,6 +84,12 @@ const NoteFilters = ({
     (option) => option.year === year,
   );
   const registeredClassSections = options.registeredClassSections ?? [];
+  const hasAvailableNotes = (
+    matches: (classSection: RegisteredClassSection) => boolean,
+  ) =>
+    registeredClassSections.some(
+      (classSection) => classSection.noteCount > 0 && matches(classSection),
+    );
   const registeredYears = [
     ...new Set(registeredClassSections.map((option) => option.year)),
   ].sort((a, b) => Number(b) - Number(a));
@@ -446,6 +455,15 @@ const NoteFilters = ({
               {availableSubjcodes.map((option) => (
                 <option key={option} value={option}>
                   {option}
+                  {classSelection &&
+                    hasAvailableNotes(
+                      (classSection) =>
+                        classSection.subjcode === option &&
+                        (!year || classSection.year === year) &&
+                        (!selectedSemester ||
+                          classSection.semester === selectedSemester),
+                    ) &&
+                    ' - Notes available'}
                 </option>
               ))}
             </select>
@@ -472,6 +490,16 @@ const NoteFilters = ({
               {availableCourses.map((course) => (
                 <option key={course.crsenumb} value={course.crsenumb}>
                   {formatCourseNumber(course.crsenumb)}
+                  {classSelection &&
+                    hasAvailableNotes(
+                      (classSection) =>
+                        classSection.subjcode === subjcode &&
+                        classSection.crsenumb === course.crsenumb &&
+                        (!year || classSection.year === year) &&
+                        (!selectedSemester ||
+                          classSection.semester === selectedSemester),
+                    ) &&
+                    ' - Notes available'}
                 </option>
               ))}
             </select>
@@ -494,11 +522,25 @@ const NoteFilters = ({
               }}
             >
               <option value="">Section</option>
-              {availableSections.map((option) => (
-                <option key={option.section} value={option.section}>
-                  {formatSectionNumber(option.section)}
-                </option>
-              ))}
+              {availableSections.map((option) => {
+                const noteCount = classSelection
+                  ? classSectionsForSelection.find(
+                      (registeredSection) =>
+                        registeredSection.subjcode === subjcode &&
+                        registeredSection.crsenumb === crsenumb &&
+                        registeredSection.section === option.section,
+                    )?.noteCount
+                  : undefined;
+
+                return (
+                  <option key={option.section} value={option.section}>
+                    {formatSectionNumber(option.section)}
+                    {noteCount !== undefined &&
+                      noteCount > 0 &&
+                      ' - Notes available'}
+                  </option>
+                );
+              })}
             </select>
           </div>
 

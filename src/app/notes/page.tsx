@@ -175,7 +175,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
   const visibilityFilter = isAdmin ? {} : { visibility: NoteVisibility.PUBLIC };
   const [filterOptions, registeredClassSections] = await Promise.all([
     getNoteFilterOptions(visibilityFilter),
-    getRegisteredClassSections(),
+    getRegisteredClassSections(visibilityFilter),
   ]);
   const classFilterOptions = { ...filterOptions, registeredClassSections };
   //Filter for bookmarked notes
