@@ -5,7 +5,6 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import type { NoteClassFilter } from '@/lib/noteClassFilters';
 import { formatSemesterName } from '@/lib/class-format';
-import { PDFParse } from 'pdf-parse';
 import { parsePdfScheduleInfo } from '@/lib/pdfSchedule';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -147,6 +146,7 @@ export async function importSavedNoteClassesFromPdf(formData: FormData) {
     return { success: false as const, message: 'The PDF must be 10 MB or smaller.' };
   }
 
+  const { PDFParse } = await import('pdf-parse');
   let text = '';
   const workerPath = path.join(
     process.cwd(),
