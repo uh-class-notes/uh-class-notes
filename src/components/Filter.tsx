@@ -173,12 +173,19 @@ const NoteFilters = ({
   ) => {
     setClassActionError('');
     if (savedClassId !== null) {
-      const result = await removeSavedNoteClass(savedClassId);
-      if (!result.success) {
-        setClassActionError(result.message);
-        return;
+      try {
+        const result = await removeSavedNoteClass(savedClassId);
+        if (!result.success) {
+          setClassActionError(result.message);
+          return;
+        }
+        router.refresh();
+      } catch (error) {
+        console.error('Failed to remove saved class:', error);
+        setClassActionError(
+          'Could not remove this saved class. Please try again or contact support.',
+        );
       }
-      router.refresh();
       return;
     }
 
@@ -223,18 +230,25 @@ const NoteFilters = ({
 
     setClassActionError('');
     if (isAuthenticated) {
-      const result = await addSavedNoteClass({
-        year,
-        semester: selectedSemester,
-        subjcode,
-        crsenumb,
-        section,
-      });
-      if (!result.success) {
-        setClassActionError(result.message);
+      try {
+        const result = await addSavedNoteClass({
+          year,
+          semester: selectedSemester,
+          subjcode,
+          crsenumb,
+          section,
+        });
+        if (!result.success) {
+          setClassActionError(result.message);
+          return;
+        }
+      } catch (error) {
+        console.error('Failed to add saved class:', error);
+        setClassActionError(
+          'Could not save this class. Please try again or contact support.',
+        );
         return;
       }
-
       const params = new URLSearchParams(searchParams.toString());
       for (const key of [
         'year',

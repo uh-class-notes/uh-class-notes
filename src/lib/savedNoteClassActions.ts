@@ -100,28 +100,36 @@ export async function addSavedNoteClass(selection: NoteClassFilter) {
     };
   }
 
-  await prisma.savedNoteClass.upsert({
-    where: {
-      userId_year_semester_subjcode_crsenumb_section: {
+  try {
+    await prisma.savedNoteClass.upsert({
+      where: {
+        userId_year_semester_subjcode_crsenumb_section: {
+          userId,
+          year: Number(selection.year),
+          semester: selection.semester,
+          subjcode: selection.subjcode,
+          crsenumb: selection.crsenumb,
+          section: selection.section,
+        },
+      },
+      update: { showInNotes: true },
+      create: {
         userId,
         year: Number(selection.year),
         semester: selection.semester,
         subjcode: selection.subjcode,
         crsenumb: selection.crsenumb,
         section: selection.section,
+        showInNotes: true,
       },
-    },
-    update: { showInNotes: true },
-    create: {
-      userId,
-      year: Number(selection.year),
-      semester: selection.semester,
-      subjcode: selection.subjcode,
-      crsenumb: selection.crsenumb,
-      section: selection.section,
-      showInNotes: true,
-    },
-  });
+    });
+  } catch (error) {
+    console.error('Failed to save note class:', error);
+    return {
+      success: false as const,
+      message: 'Could not save class. The database may need its latest migrations.',
+    };
+  }
 
   revalidatePath('/notes');
   return { success: true as const };
@@ -276,9 +284,18 @@ export async function removeSavedNoteClass(id: number) {
     };
   }
 
-  const removed = await prisma.savedNoteClass.deleteMany({
-    where: { id, userId },
-  });
+  let removed;
+  try {
+    removed = await prisma.savedNoteClass.deleteMany({
+      where: { id, userId },
+    });
+  } catch (error) {
+    console.error('Failed to remove saved note class:', error);
+    return {
+      success: false as const,
+      message: 'Could not remove class. The database may need its latest migrations.',
+    };
+  }
   if (removed.count === 0) {
     return {
       success: false as const,
