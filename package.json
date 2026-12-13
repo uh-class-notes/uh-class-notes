@@ -14,6 +14,7 @@
     "format:check": "prettier --check .",
     "seed": "npx tsx prisma/seed.ts",
     "seed:e2e": "npx tsx prisma/seed-e2e.ts",
+    "backfill:note-previews": "npx tsx prisma/backfill-note-previews.ts",
     "import:classes": "npx tsx prisma/import-uh-classes-cli.ts",
     "playwright": "npx playwright test"
   },
@@ -28,6 +29,7 @@
     "next-auth": "^5.0.0-beta.30",
     "nodemailer": "^8.0.11",
     "pdf-parse": "^2.4.5",
+    "pdfjs-dist": "5.4.296",
     "pg": "^8.23.1",
     "react": "19.2.3",
     "react-bootstrap": "^2.10.10",

@@ -4,7 +4,7 @@ import NoteCard from '@/components/NoteCard';
 import NoteSearch from '@/components/NoteSearch';
 import Filter, { NoteSort } from '@/components/Filter';
 import { auth } from '@/lib/auth';
-import { getNoteImage } from '@/lib/noteImage';
+import { getNoteCardImages } from '@/lib/noteCardImages';
 import { prisma } from '@/lib/prisma';
 import { NoteVisibility, Role } from '@prisma/client';
 import { formatCourseNumber } from '@/lib/class-format';
@@ -239,9 +239,17 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
                 { id: 'desc' },
               ]
             : [{ createdAt: 'desc' }, { id: 'desc' }],
+        omit: { fileData: true, previewData: true },
         include: { _count: { select: { reports: true } } },
       });
 
+  const noteImages = await getNoteCardImages(
+    notes.map((note) => ({
+      id: note.id,
+      fileMimeType: note.fileMimeType,
+      imageUrl: note.imageUrl,
+    })),
+  );
   const users = await prisma.user.findMany({
     select: { id: true, email: true },
   });
@@ -371,11 +379,7 @@ const NotesPage = async ({ searchParams }: NotesPageProps) => {
                       updatedAt={note.updatedAt}
                       fileName={note.fileName}
                       visibility={isAdmin ? note.visibility : undefined}
-                      image={getNoteImage(
-                        note.fileData,
-                        note.fileMimeType,
-                        note.imageUrl,
-                      )}
+                      image={noteImages.get(note.id) ?? null}
                       showActions={false}
                       showDeleteAction={isAdmin}
                       canInteract={Boolean(currentUser)}

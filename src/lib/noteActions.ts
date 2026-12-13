@@ -46,6 +46,28 @@ function readOptionalText(formData: FormData, field: string) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+function readPdfPreview(formData: FormData) {
+  const value = readOptionalText(formData, 'pdfPreview');
+  if (!value) return null;
+
+  const match = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) {
+    throw new Error('The PDF preview image is invalid.');
+  }
+
+  const previewData = Buffer.from(match[1], 'base64');
+  if (
+    previewData.length > 400 * 1024 ||
+    previewData[0] !== 0xff ||
+    previewData[1] !== 0xd8 ||
+    previewData[2] !== 0xff
+  ) {
+    throw new Error('The PDF preview image is invalid or too large.');
+  }
+
+  return previewData;
+}
+
 async function resolveOffering(
   semester: string,
   subjcode: string,
@@ -180,6 +202,7 @@ export async function createNote(formData: FormData) {
   const file = formData.get('file');
 
   let fileData: Uint8Array<ArrayBuffer> | null = null;
+  let previewData: Uint8Array<ArrayBuffer> | null = null;
   let fileName: string | null = null;
   let fileMimeType: string | null = null;
   if (file instanceof File && file.size > 0) {
@@ -193,6 +216,9 @@ export async function createNote(formData: FormData) {
     }
     fileName = file.name.split(/[\\/]/).pop() || 'attachment';
     fileData = Buffer.from(await file.arrayBuffer());
+    if (fileMimeType === 'application/pdf') {
+      previewData = readPdfPreview(formData);
+    }
   }
 
   if (!textContent && !imageUrl && !fileData) {
@@ -224,6 +250,7 @@ export async function createNote(formData: FormData) {
       textContent,
       imageUrl,
       fileData,
+      previewData,
       fileName,
       fileMimeType,
     },
@@ -323,6 +350,10 @@ export async function updateNote(formData: FormData) {
 
   // Read a replacement attachment, if provided.
   const attachment = await readUploadedFile(formData);
+  const previewData =
+    attachment?.fileMimeType === 'application/pdf'
+      ? readPdfPreview(formData)
+      : null;
 
   // Preserve the original attachment if no new file is selected.
   const fileData = attachment?.fileData ?? existingNote.fileData;
@@ -351,6 +382,7 @@ export async function updateNote(formData: FormData) {
       ...(attachment
         ? {
             fileData: attachment.fileData,
+            previewData,
             fileName: attachment.fileName,
             fileMimeType: attachment.fileMimeType,
             imageUrl: null,
