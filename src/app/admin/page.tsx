@@ -2,7 +2,7 @@ import { Col, Container, Row } from 'react-bootstrap';
 import NoteCard from '@/components/NoteCard';
 import { adminProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
-import { getNoteImage } from '@/lib/noteImage';
+import { getNoteCardImages } from '@/lib/noteCardImages';
 import { formatCourseNumber } from '@/lib/class-format';
 
 const AdminPage = async () => {
@@ -18,7 +18,15 @@ const AdminPage = async () => {
       _count: { select: { reports: true } },
     },
     orderBy: [{ reports: { _count: 'desc' } }, { id: 'desc' }],
+    omit: { fileData: true, previewData: true },
   });
+  const noteImages = await getNoteCardImages(
+    reportedNotes.map((note) => ({
+      id: note.id,
+      fileMimeType: note.fileMimeType,
+      imageUrl: note.imageUrl,
+    })),
+  );
   const currentUserReports = currentUser
     ? await prisma.noteReport.findMany({
         where: {
@@ -87,11 +95,7 @@ const AdminPage = async () => {
                     updatedAt={note.updatedAt}
                     fileName={note.fileName}
                     visibility={note.visibility}
-                    image={getNoteImage(
-                      note.fileData,
-                      note.fileMimeType,
-                      note.imageUrl,
-                    )}
+                    image={noteImages.get(note.id) ?? null}
                     showActions={false}
                     showDeleteAction
                     reportCount={note._count.reports}

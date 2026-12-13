@@ -212,6 +212,7 @@ model NoteData {
   updatedAt       DateTime?        @default(now()) @updatedAt
   visibility      NoteVisibility   @default(PUBLIC)
   fileData        Bytes?           @db.ByteA
+  previewData     Bytes?           @db.ByteA
   fileName        String?
   fileMimeType    String?
   imageUrl        String?

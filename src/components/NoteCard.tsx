@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { PencilSquare } from 'react-bootstrap-icons';
+import { FileEarmarkPdf, PencilSquare } from 'react-bootstrap-icons';
 import Link from 'next/link';
 import DeleteNoteButton from '@/components/DeleteNoteButton';
 import VoteButton from '@/components/VoteButton';
@@ -149,33 +149,32 @@ const NoteCard = ({
           position: 'relative',
         }}
       >
-        {isPdf ? (
-          <iframe
-            src={`/api/notes/${id}/file`}
-            title={`${title} PDF preview`}
-            className="border-0"
-            style={{
-              width: '100%',
-              height: '100%',
-              position: 'relative',
-              zIndex: 2,
-            }}
-          />
-        ) : image ? (
+        {image ? (
           <Image
             src={image}
-            alt={title}
+            alt={isPdf ? `${title} PDF preview` : title}
             className="card-img"
             width={440}
             height={220}
             unoptimized
+            loading="lazy"
             style={{
               width: '100%',
               height: '100%',
-              objectFit: 'cover',
-              objectPosition: 'top',
+              objectFit: isPdf ? 'contain' : 'cover',
+              objectPosition: isPdf ? 'center' : 'top',
             }}
           />
+        ) : isPdf ? (
+          <div className="h-100 d-flex flex-column align-items-center justify-content-center gap-2 text-muted">
+            <FileEarmarkPdf
+              size={40}
+              className="text-danger"
+              aria-hidden="true"
+            />
+            <span className="badge text-bg-danger">PDF</span>
+            <span className="small">Preview unavailable</span>
+          </div>
         ) : (
           <div
             className="p-3"

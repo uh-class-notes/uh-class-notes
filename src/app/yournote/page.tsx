@@ -4,7 +4,7 @@ import NoteCard from '@/components/NoteCard';
 import NoteSearch from '@/components/NoteSearch';
 import { prisma } from '@/lib/prisma';
 import { loggedInProtectedPage } from '@/lib/page-protection';
-import { getNoteImage } from '@/lib/noteImage';
+import { getNoteCardImages } from '@/lib/noteCardImages';
 import { formatCourseNumber } from '@/lib/class-format';
 import Filter, { NoteSort } from '@/components/Filter';
 import { buildNoteFilterWhere, getNoteFilterOptions } from '@/lib/noteFilters';
@@ -72,7 +72,15 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
             { id: 'desc' },
           ]
         : [{ createdAt: 'desc' }, { id: 'desc' }],
+    omit: { fileData: true, previewData: true },
   });
+  const noteImages = await getNoteCardImages(
+    notes.map((note) => ({
+      id: note.id,
+      fileMimeType: note.fileMimeType,
+      imageUrl: note.imageUrl,
+    })),
+  );
   const noteIds = notes.map((note) => note.id);
   const [voteCounts, userVotes] = await Promise.all([
     prisma.noteVote.groupBy({
@@ -153,11 +161,7 @@ const YourNotesPage = async ({ searchParams }: YourNotesPageProps) => {
                 updatedAt={note.updatedAt}
                 fileName={note.fileName}
                 visibility={note.visibility}
-                image={getNoteImage(
-                  note.fileData,
-                  note.fileMimeType,
-                  note.imageUrl,
-                )}
+                image={noteImages.get(note.id) ?? null}
                 showActions={true}
                 voteCount={voteCountByNoteId.get(note.id) ?? 0}
                 hasVoted={votedNoteIds.has(note.id)}

@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { Button, Card, Col, Form, Row } from 'react-bootstrap';
 import { PlusSquareFill } from 'react-bootstrap-icons';
 import ClassOfferingFields, {
   type ClassOption,
 } from '@/components/ClassOfferingFields';
+import { createPdfThumbnail } from '@/lib/pdfPreview';
 import { createNote } from '@/lib/noteActions';
 
 type CreateNoteFormProps = {
@@ -16,25 +17,16 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
   const [visibility, setVisibility] = useState('PUBLIC');
 
   const [thumbnail, setThumbnail] = useState('');
-  const [pdfPreviewUrl, setPdfPreviewUrl] = useState('');
+  const [pdfThumbnail, setPdfThumbnail] = useState('');
+  const [isGeneratingPdfThumbnail, setIsGeneratingPdfThumbnail] =
+    useState(false);
   const [fileError, setFileError] = useState('');
 
-  useEffect(() => {
-    return () => {
-      if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
-    };
-  }, [pdfPreviewUrl]);
-
-  const handleFileChange = (
-    event: ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
 
     setThumbnail('');
-    if (pdfPreviewUrl) {
-      URL.revokeObjectURL(pdfPreviewUrl);
-      setPdfPreviewUrl('');
-    }
+    setPdfThumbnail('');
     setFileError('');
 
     if (!file) {
@@ -47,8 +39,20 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
       return;
     }
 
-    if (file.type === 'application/pdf') {
-      setPdfPreviewUrl(URL.createObjectURL(file));
+    if (
+      file.type === 'application/pdf' ||
+      file.name.toLowerCase().endsWith('.pdf')
+    ) {
+      setIsGeneratingPdfThumbnail(true);
+      try {
+        setPdfThumbnail(await createPdfThumbnail(file));
+      } catch {
+        setFileError(
+          'Unable to generate a PDF preview. The PDF can still be uploaded.',
+        );
+      } finally {
+        setIsGeneratingPdfThumbnail(false);
+      }
       return;
     }
 
@@ -73,6 +77,7 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
     <Card>
       <Card.Body>
         <form action={createNote}>
+          <input type="hidden" name="pdfPreview" value={pdfThumbnail} />
           <Row>
             <Col md={8}>
               <Form.Group className="mb-3" controlId="noteTitle">
@@ -115,7 +120,7 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
               onChange={handleFileChange}
             />
             <Form.Text className="text-muted">
-              Maximum file size: 5 MB. Image files will show a preview.
+              Maximum file size: 5 MB. Images and PDFs will show a preview.
             </Form.Text>
             {fileError && (
               <div className="text-danger mt-2">{fileError}</div>
@@ -144,9 +149,9 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
                 </div>
               </div>
             )}
-            {pdfPreviewUrl && (
+            {pdfThumbnail && (
               <div className="mt-3">
-                <Form.Label>PDF Preview</Form.Label>
+                <Form.Label>First-page PDF Preview</Form.Label>
                 <div
                   className="border border-dark rounded overflow-hidden"
                   style={{
@@ -155,13 +160,21 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
                     height: '220px',
                   }}
                 >
-                  <iframe
-                    src={pdfPreviewUrl}
-                    title="PDF preview"
-                    className="border-0"
-                    style={{ width: '100%', height: '100%' }}
+                  <Card.Img
+                    src={pdfThumbnail}
+                    alt="First page PDF preview"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'contain',
+                    }}
                   />
                 </div>
+              </div>
+            )}
+            {isGeneratingPdfThumbnail && (
+              <div className="small text-muted mt-2" role="status">
+                Generating PDF preview…
               </div>
             )}
           </Form.Group>
@@ -179,7 +192,11 @@ const CreateNoteForm = ({ classOptions }: CreateNoteFormProps) => {
           </Form.Group>
 
           <div className="d-flex gap-2 justify-content-end">
-            <Button type="submit" variant="green">
+            <Button
+              type="submit"
+              variant="green"
+              disabled={isGeneratingPdfThumbnail}
+            >
               <PlusSquareFill className="me-2" />
               Submit
             </Button>

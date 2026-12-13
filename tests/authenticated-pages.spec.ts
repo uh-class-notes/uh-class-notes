@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { compare } from 'bcrypt';
 import { expect, test, type Page } from '@playwright/test';
+import { PDFDocument } from 'pdf-lib';
 import { prisma } from '../src/lib/prisma';
 import { formatCourseNumber } from '../src/lib/class-format';
 import {
@@ -57,7 +58,9 @@ test('signed-in user can open account and protected workspaces', async ({
   await signIn(page, userEmail, userPassword);
 
   await page.goto('/account');
-  await expect(page.getByRole('heading', { name: 'Leaderboard' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Leaderboard' }),
+  ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Redeem your upvotes' }),
   ).toBeVisible();
@@ -81,7 +84,9 @@ test('signed-in user can open account and protected workspaces', async ({
   await expect(page.getByLabel('Campus')).toBeVisible();
 
   await page.goto('/create');
-  await expect(page.getByRole('heading', { name: 'Create Note' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Create Note' }),
+  ).toBeVisible();
   await expect(page.getByLabel('Title')).toBeVisible();
   await expect(page.getByLabel('Search for a course')).toBeVisible();
 
@@ -112,7 +117,9 @@ test('signed-in user can add and remove a catalog class', async ({ page }) => {
     await signIn(page, user!.email, userPassword);
     await page.goto('/classes/add');
     await page.getByLabel('Campus').selectOption(offering!.campcode);
-    await page.getByLabel('Subject Code').selectOption(offering!.course.subjcode);
+    await page
+      .getByLabel('Subject Code')
+      .selectOption(offering!.course.subjcode);
     await page
       .getByLabel('Course Number')
       .selectOption(formatCourseNumber(offering!.course.crsenumb));
@@ -123,13 +130,17 @@ test('signed-in user can add and remove a catalog class', async ({ page }) => {
     await expect(
       offeringRow.getByRole('button', { name: 'Add to My Classes' }),
     ).toBeVisible();
-    await offeringRow.getByRole('button', { name: 'Add to My Classes' }).click();
+    await offeringRow
+      .getByRole('button', { name: 'Add to My Classes' })
+      .click();
 
     await expect(page).toHaveURL(/\/classes$/);
     const savedClassRow = page.getByRole('row').filter({
       hasText: offering!.crn,
     });
-    await expect(savedClassRow.getByRole('button', { name: 'Remove' })).toBeVisible();
+    await expect(
+      savedClassRow.getByRole('button', { name: 'Remove' }),
+    ).toBeVisible();
 
     page.once('dialog', (dialog) => dialog.accept());
     await savedClassRow.getByRole('button', { name: 'Remove' }).click();
@@ -183,7 +194,10 @@ test('group detail page can send an invitation', async ({ page }) => {
     where: { email: { not: owner!.email } },
     select: { email: true },
   });
-  test.skip(!invitee, 'A second user is required to exercise group invitations.');
+  test.skip(
+    !invitee,
+    'A second user is required to exercise group invitations.',
+  );
 
   const group = await prisma.studyGroup.create({
     data: {
@@ -316,14 +330,162 @@ test('a valid note can be viewed and opened for editing', async ({ page }) => {
 
     await page.goto(`/notes/${note.id}`);
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
-    await expect(page.getByText('Temporary note fixture for page coverage.')).toBeVisible();
+    await expect(
+      page.getByText('Temporary note fixture for page coverage.'),
+    ).toBeVisible();
 
     await page.goto(`/notes/${note.id}/edit`);
-    await expect(page.getByRole('heading', { name: 'Edit Note' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Edit Note' }),
+    ).toBeVisible();
     await expect(page.getByLabel('Title')).toHaveValue(title);
     await expect(page.getByLabel('Note Text')).toHaveValue(
       'Temporary note fixture for page coverage.',
     );
+  } finally {
+    await prisma.noteData.delete({ where: { id: note.id } });
+  }
+});
+
+test('PDF cards show a static preview without loading the PDF', async ({
+  page,
+}) => {
+  const user = await prisma.user.findUnique({
+    where: { email: userEmail },
+    select: { id: true },
+  });
+  test.skip(!user, `Seeded test user ${userEmail} is not available.`);
+
+  const title = `Playwright PDF note ${Date.now()}`;
+  const note = await prisma.noteData.create({
+    data: {
+      title,
+      userId: user!.id,
+      semester: 'Fall 2027',
+      subjcode: 'ICS',
+      crsenumb: '1010',
+      visibility: 'PRIVATE',
+      fileName: 'preview.pdf',
+      fileMimeType: 'application/pdf',
+      fileData: Buffer.from('%PDF-1.4\n%%EOF'),
+      previewData: Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]),
+    },
+  });
+
+  try {
+    await signIn(page, userEmail, userPassword);
+    const pdfFilePath = `/api/notes/${note.id}/file`;
+    const pdfRequests: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === pdfFilePath) {
+        pdfRequests.push(request.url());
+      }
+    });
+    const previewResponsePromise = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/api/notes/${note.id}/preview`,
+    );
+
+    await page.goto('/yournote');
+    const card = page.locator('article').filter({ hasText: title });
+    await expect(card).toBeVisible();
+    const preview = card.getByRole('img', { name: `${title} PDF preview` });
+    await expect(preview).toBeVisible();
+    await expect(preview).toHaveAttribute(
+      'src',
+      `/api/notes/${note.id}/preview`,
+    );
+    await preview.scrollIntoViewIfNeeded();
+    const previewResponse = await previewResponsePromise;
+    expect(previewResponse.status()).toBe(200);
+    expect(previewResponse.headers()['content-type']).toBe('image/png');
+    expect(pdfRequests).toHaveLength(0);
+
+    await page.goto(`/notes/${note.id}`);
+    await expect(page.locator(`iframe[title="${title} PDF"]`)).toBeVisible();
+    const noteCard = page.locator('main > .card');
+    const cardSizeBefore = await noteCard.boundingBox();
+    await page.getByRole('button', { name: 'View note full page' }).click();
+    const fullPageView = page.getByRole('dialog', {
+      name: `${title} PDF full-page view`,
+    });
+    await expect(fullPageView).toBeVisible();
+    const overlayBox = await fullPageView.boundingBox();
+    const viewport = page.viewportSize();
+    expect(overlayBox).toMatchObject({
+      x: 0,
+      y: 0,
+      width: viewport?.width,
+      height: viewport?.height,
+    });
+    const cardSizeDuring = await noteCard.boundingBox();
+    expect(cardSizeDuring?.width).toBe(cardSizeBefore?.width);
+    expect(cardSizeDuring?.height).toBeCloseTo(cardSizeBefore?.height ?? 0, 1);
+    await page.keyboard.press('Escape');
+    await expect(fullPageView).toHaveCount(0);
+    expect(pdfRequests).toHaveLength(1);
+  } finally {
+    await prisma.noteData.delete({ where: { id: note.id } });
+  }
+});
+
+test('image notes can expand without changing the note card size', async ({
+  page,
+}) => {
+  const user = await prisma.user.findUnique({
+    where: { email: userEmail },
+    select: { id: true },
+  });
+  test.skip(!user, `Seeded test user ${userEmail} is not available.`);
+
+  const title = `Playwright image note ${Date.now()}`;
+  const note = await prisma.noteData.create({
+    data: {
+      title,
+      userId: user!.id,
+      semester: 'Fall 2027',
+      subjcode: 'ICS',
+      crsenumb: '1010',
+      visibility: 'PRIVATE',
+      fileName: 'preview.gif',
+      fileMimeType: 'image/gif',
+      fileData: Buffer.from(
+        'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        'base64',
+      ),
+    },
+  });
+
+  try {
+    await signIn(page, userEmail, userPassword);
+    await page.goto(`/notes/${note.id}`);
+    await expect(
+      page.getByRole('img', { name: `${title} image` }),
+    ).toBeVisible();
+    const noteCard = page.locator('main > .card');
+    const cardSizeBefore = await noteCard.boundingBox();
+
+    await page.getByRole('button', { name: 'View note full page' }).click();
+    const fullPageView = page.getByRole('dialog', {
+      name: `${title} image full-page view`,
+    });
+    await expect(fullPageView).toBeVisible();
+    const overlayBox = await fullPageView.boundingBox();
+    const viewport = page.viewportSize();
+    expect(overlayBox).toMatchObject({
+      x: 0,
+      y: 0,
+      width: viewport?.width,
+      height: viewport?.height,
+    });
+    const cardSizeDuring = await noteCard.boundingBox();
+    expect(cardSizeDuring?.width).toBe(cardSizeBefore?.width);
+    expect(cardSizeDuring?.height).toBeCloseTo(cardSizeBefore?.height ?? 0, 1);
+
+    await page.getByRole('button', { name: 'Close full-page note' }).click();
+    await expect(fullPageView).toHaveCount(0);
   } finally {
     await prisma.noteData.delete({ where: { id: note.id } });
   }
@@ -478,7 +640,10 @@ test('group members can see only notes explicitly shared with their group', asyn
       await prisma.studyGroup.deleteMany({ where: { id: groupId } });
     }
     await prisma.noteData.deleteMany({
-      where: { userId: owner!.id, title: { in: [selectedTitle, unselectedTitle] } },
+      where: {
+        userId: owner!.id,
+        title: { in: [selectedTitle, unselectedTitle] },
+      },
     });
     await prisma.user.delete({ where: { id: owner!.id } });
   }
@@ -493,7 +658,10 @@ test('notes and your notes can sort by newest or most upvotes', async ({
     createTemporaryUser(),
     createTemporaryUser(),
   ]);
-  test.skip(voters.some((voter) => !voter), 'Seeded test users are unavailable.');
+  test.skip(
+    voters.some((voter) => !voter),
+    'Seeded test users are unavailable.',
+  );
 
   const subjectCode = `T${randomBytes(3).toString('hex').toUpperCase()}`;
   const courseNumber = '999';
@@ -601,16 +769,20 @@ test('signed-in user can create and edit a note', async ({ page }) => {
     },
     take: 100,
   });
-  const offering = offerings.find((item) =>
-    getAllowedClassDates(
-      item.meetings.map((meeting) => ({
-        days: meeting.days,
-        startDate: formatDatabaseDate(meeting.startDate),
-        endDate: formatDatabaseDate(meeting.endDate),
-      })),
-    ).length > 0,
+  const offering = offerings.find(
+    (item) =>
+      getAllowedClassDates(
+        item.meetings.map((meeting) => ({
+          days: meeting.days,
+          startDate: formatDatabaseDate(meeting.startDate),
+          endDate: formatDatabaseDate(meeting.endDate),
+        })),
+      ).length > 0,
   );
-  test.skip(!offering, 'No class offering with a valid schedule date is available.');
+  test.skip(
+    !offering,
+    'No class offering with a valid schedule date is available.',
+  );
   const user = await createTemporaryUser();
   test.skip(!user, `Seeded test user ${userEmail} is not available.`);
 
@@ -632,9 +804,7 @@ test('signed-in user can create and edit a note', async ({ page }) => {
     await page.goto('/create');
     await page.getByLabel('Title').fill(title);
     await page.getByLabel('Visibility').selectOption('PRIVATE');
-    await page
-      .getByLabel('Search for a course')
-      .fill(offering!.course.name);
+    await page.getByLabel('Search for a course').fill(offering!.course.name);
     const courseChoice = page
       .getByRole('button')
       .filter({
@@ -652,12 +822,20 @@ test('signed-in user can create and edit a note', async ({ page }) => {
     );
     await page.getByLabel('Date').selectOption(dates[0]);
     await page.getByLabel('Note Text').fill(noteText);
-    const attachmentName = 'playwright-note.txt';
+    const attachmentName = 'playwright-note.pdf';
+    const pdf = await PDFDocument.create();
+    pdf.addPage([612, 792]).drawText('First page preview');
     await page.getByLabel('Upload File').setInputFiles({
       name: attachmentName,
-      mimeType: 'text/plain',
-      buffer: Buffer.from('Temporary attachment for Playwright.'),
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(await pdf.save()),
     });
+    await expect(
+      page.getByRole('img', { name: 'First page PDF preview' }),
+    ).toBeVisible();
+    await expect
+      .poll(() => page.locator('input[name="pdfPreview"]').inputValue())
+      .toMatch(/^data:image\/jpeg;base64,/);
     await page.getByRole('button', { name: 'Submit' }).click();
 
     await expect(page).toHaveURL(/\/yournote$/);
@@ -670,13 +848,19 @@ test('signed-in user can create and edit a note', async ({ page }) => {
     expect(createdNote).not.toBeNull();
     const attachment = await prisma.noteData.findUnique({
       where: { id: createdNote!.id },
-      select: { fileName: true, fileMimeType: true, fileData: true },
+      select: {
+        fileName: true,
+        fileMimeType: true,
+        fileData: true,
+        previewData: true,
+      },
     });
     expect(attachment).toMatchObject({
       fileName: attachmentName,
-      fileMimeType: 'text/plain',
+      fileMimeType: 'application/pdf',
     });
     expect(attachment?.fileData?.byteLength).toBeGreaterThan(0);
+    expect(attachment?.previewData?.byteLength).toBeGreaterThan(0);
 
     await page.goto(`/notes/${createdNote!.id}`);
     const [download] = await Promise.all([
@@ -691,7 +875,9 @@ test('signed-in user can create and edit a note', async ({ page }) => {
     await page.getByRole('button', { name: 'Save Changes' }).click();
 
     await expect(page).toHaveURL(/\/yournote$/);
-    await expect(page.getByRole('heading', { name: editedTitle })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: editedTitle }),
+    ).toBeVisible();
     await expect(
       prisma.noteData.findUnique({
         where: { id: createdNote!.id },
@@ -747,7 +933,9 @@ test('email-verification token is single-use', async ({ page }) => {
     ).resolves.not.toBeNull();
 
     await page.getByRole('button', { name: 'Confirm email address' }).click();
-    await expect(page).toHaveURL(/\/auth\/verification-result\?status=success$/);
+    await expect(page).toHaveURL(
+      /\/auth\/verification-result\?status=success$/,
+    );
     await expect(page.getByText('Your email is verified.')).toBeVisible();
     await expect(
       prisma.user.findUnique({
@@ -760,7 +948,9 @@ test('email-verification token is single-use', async ({ page }) => {
     ).resolves.toBeNull();
 
     await page.goto(`/auth/verify-email?token=${token}`);
-    await expect(page).toHaveURL(/\/auth\/verification-result\?status=invalid$/);
+    await expect(page).toHaveURL(
+      /\/auth\/verification-result\?status=invalid$/,
+    );
   } finally {
     await prisma.user.delete({ where: { id: user.id } });
   }
@@ -795,9 +985,9 @@ test('sign-in distinguishes pending accounts from invalid credentials', async ({
       "Email or password is incorrect. If you don't have an account",
     );
 
-    await page.locator('input[name="email"]').fill(
-      `missing-${randomBytes(8).toString('hex')}@hawaii.edu`,
-    );
+    await page
+      .locator('input[name="email"]')
+      .fill(`missing-${randomBytes(8).toString('hex')}@hawaii.edu`);
     await page.locator('input[name="password"]').fill(userPassword);
     await page.getByRole('button', { name: 'Signin' }).click();
     await expect(errorAlert).toContainText(
@@ -869,9 +1059,7 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
     await page.goto('/notes');
     const noteCard = page.locator('article').filter({ hasText: note!.title });
     await expect(noteCard).toBeVisible();
-    await noteCard
-      .getByRole('link', { name: `View ${note!.title}` })
-      .click();
+    await noteCard.getByRole('link', { name: `View ${note!.title}` }).click();
     await expect(page).toHaveURL(new RegExp(`/notes/${note!.id}$`));
     await page.goto('/notes');
     await expect(noteCard).toBeVisible();
@@ -908,7 +1096,7 @@ test('user can vote, bookmark, and report a public note', async ({ page }) => {
         voteCount: 1,
         creditCount: 1,
         ownerCredits: (ownerCreditsBefore?.upvoteCredits ?? 0) + 1,
-      })
+      });
 
     await noteCard.getByRole('button', { name: 'Bookmark note' }).click();
     await expect(page).toHaveURL(/\/notes$/);
@@ -997,7 +1185,9 @@ test('user can redeem an affordable reward', async ({ page }) => {
   }
 });
 
-test('oversized note uploads are rejected before submission', async ({ page }) => {
+test('oversized note uploads are rejected before submission', async ({
+  page,
+}) => {
   await signIn(page, userEmail, userPassword);
   await page.goto('/create');
 
@@ -1008,7 +1198,9 @@ test('oversized note uploads are rejected before submission', async ({ page }) =
     buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
   });
 
-  await expect(page.getByText('The file must be 5 MB or smaller.')).toBeVisible();
+  await expect(
+    page.getByText('The file must be 5 MB or smaller.'),
+  ).toBeVisible();
   await expect(upload).toHaveValue('');
 });
 
@@ -1028,16 +1220,20 @@ test('unsupported note attachments are rejected by the server action', async ({
     },
     take: 100,
   });
-  const offering = offerings.find((item) =>
-    getAllowedClassDates(
-      item.meetings.map((meeting) => ({
-        days: meeting.days,
-        startDate: formatDatabaseDate(meeting.startDate),
-        endDate: formatDatabaseDate(meeting.endDate),
-      })),
-    ).length > 0,
+  const offering = offerings.find(
+    (item) =>
+      getAllowedClassDates(
+        item.meetings.map((meeting) => ({
+          days: meeting.days,
+          startDate: formatDatabaseDate(meeting.startDate),
+          endDate: formatDatabaseDate(meeting.endDate),
+        })),
+      ).length > 0,
   );
-  test.skip(!offering, 'No class offering with a valid schedule date is available.');
+  test.skip(
+    !offering,
+    'No class offering with a valid schedule date is available.',
+  );
 
   const user = await createTemporaryUser();
   test.skip(!user, `Seeded test user ${userEmail} is not available.`);
@@ -1055,9 +1251,7 @@ test('unsupported note attachments are rejected by the server action', async ({
     await signIn(page, user!.email, userPassword);
     await page.goto('/create');
     await page.getByLabel('Title').fill(title);
-    await page
-      .getByLabel('Search for a course')
-      .fill(offering!.course.name);
+    await page.getByLabel('Search for a course').fill(offering!.course.name);
     await page
       .getByRole('button')
       .filter({
@@ -1084,8 +1278,7 @@ test('unsupported note attachments are rejected by the server action', async ({
     const actionResponse = page.waitForResponse((response) => {
       const request = response.request();
       return (
-        request.method() === 'POST' &&
-        Boolean(request.headers()['next-action'])
+        request.method() === 'POST' && Boolean(request.headers()['next-action'])
       );
     });
     await page.getByRole('button', { name: 'Submit' }).click();
@@ -1156,7 +1349,9 @@ test('signed-in user can change their password with the current password', async
     await passwordInputs.nth(1).fill(changedPassword);
     await passwordInputs.nth(2).fill(changedPassword);
     await page.getByRole('button', { name: 'Change' }).click();
-    await expect(page.getByText('Current password is incorrect.')).toBeVisible();
+    await expect(
+      page.getByText('Current password is incorrect.'),
+    ).toBeVisible();
 
     const unchangedHash = await prisma.user.findUniqueOrThrow({
       where: { id: user!.id },
@@ -1166,7 +1361,9 @@ test('signed-in user can change their password with the current password', async
 
     await passwordInputs.nth(0).fill(userPassword);
     await page.getByRole('button', { name: 'Change' }).click();
-    await expect(page.getByText('Your password has been changed')).toBeVisible();
+    await expect(
+      page.getByText('Your password has been changed'),
+    ).toBeVisible();
     const updatedHash = await prisma.user.findUniqueOrThrow({
       where: { id: user!.id },
       select: { password: true },
@@ -1221,7 +1418,9 @@ test('admin can open the dashboard while a regular user is denied', async ({
 }) => {
   await signIn(page, adminEmail, adminPassword);
   await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: 'Admin Dashboard' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Admin Dashboard' }),
+  ).toBeVisible();
 
   await signIn(page, userEmail, userPassword);
   await page.goto('/admin');
@@ -1231,7 +1430,9 @@ test('admin can open the dashboard while a regular user is denied', async ({
 
 test('user can sign in and then sign out', async ({ page }) => {
   await signIn(page, userEmail, userPassword);
-  await expect(page.getByRole('button', { name: 'Create a Note' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Create a Note' }),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: userEmail }).click();
   await page.getByRole('link', { name: 'Sign Out' }).click();

@@ -11,7 +11,7 @@ import GroupInviteForm from '@/components/GroupInviteForm';
 import GroupNotesSelector from '@/components/GroupNotesSelector';
 import NoteCard from '@/components/NoteCard';
 import { formatCourseNumber } from '@/lib/class-format';
-import { getNoteImage } from '@/lib/noteImage';
+import { getNoteCardImages } from '@/lib/noteCardImages';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
 
@@ -46,6 +46,7 @@ const GroupViewPage = async ({ params }: GroupViewProps) => {
       sharedNotes: {
         include: {
           note: {
+            omit: { fileData: true, previewData: true },
             include: { user: { select: { email: true } } },
           },
           addedBy: { select: { id: true, email: true } },
@@ -55,6 +56,13 @@ const GroupViewPage = async ({ params }: GroupViewProps) => {
     },
   });
   if (!group) notFound();
+  const noteImages = await getNoteCardImages(
+    group.sharedNotes.map(({ note }) => ({
+      id: note.id,
+      fileMimeType: note.fileMimeType,
+      imageUrl: note.imageUrl,
+    })),
+  );
 
   const availableNotes = await prisma.noteData.findMany({
     where: {
@@ -144,11 +152,7 @@ const GroupViewPage = async ({ params }: GroupViewProps) => {
                     updatedAt={note.updatedAt}
                     fileName={note.fileName}
                     visibility={note.visibility}
-                    image={getNoteImage(
-                      note.fileData,
-                      note.fileMimeType,
-                      note.imageUrl,
-                    )}
+                    image={noteImages.get(note.id) ?? null}
                     showActions={false}
                     showDeleteAction={false}
                   />

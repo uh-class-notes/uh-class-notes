@@ -7,6 +7,7 @@ import { getNoteImage } from '@/lib/noteImage';
 import { formatCourseNumber, formatSectionNumber } from '@/lib/class-format';
 import { prisma } from '@/lib/prisma';
 import { canUserAccessNote } from '@/lib/noteAccess';
+import NoteAttachmentViewer from '@/components/NoteAttachmentViewer';
 
 const NoteDetailPage = async ({
   params,
@@ -77,17 +78,16 @@ const NoteDetailPage = async ({
           )}
 
           {isPdf ? (
-            <iframe
+            <NoteAttachmentViewer
               src={`/api/notes/${note.id}/file`}
               title={`${note.title} PDF`}
-              className="border border-dark rounded mb-4"
-              style={{ width: '100%', height: '600px' }}
+              type="pdf"
             />
           ) : image ? (
-            <img
+            <NoteAttachmentViewer
               src={image}
-              alt={`${note.title} image`}
-              className="img-fluid mb-4"
+              title={`${note.title} image`}
+              type="image"
             />
           ) : null}
 
