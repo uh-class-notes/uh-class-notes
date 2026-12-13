@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Table } from 'react-bootstrap';
 import { addClass } from '@/lib/classActions';
-import { formatCourseNumber } from '@/lib/class-format';
+import { formatCourseNumber, formatSectionNumber } from '@/lib/class-format';
 
 type ClassOption = {
   id: number;
@@ -145,7 +145,7 @@ const ClassSearchForm = ({
                       {formatCourseNumber(item.crsenumb)})
                     </td>
                     <td>{item.crn}</td>
-                    <td>{item.seqnumb}</td>
+                    <td>{formatSectionNumber(item.seqnumb)}</td>
                     <td>{item.lastName ?? 'Not listed'}</td>
                     <td>
                       <form action={addClass}>
@@ -155,7 +155,7 @@ const ClassSearchForm = ({
                           value={item.id}
                         />
                         <button
-                          className="btn btn-sm btn-primary"
+                          className="btn btn-sm btn-green"
                           disabled={alreadySaved}
                           type="submit"
                         >

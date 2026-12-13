@@ -5,7 +5,8 @@ import { useSession } from 'next-auth/react'; // v5 compatible
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as Yup from 'yup';
 import swal from 'sweetalert';
-import { Card, Col, Container, Button, Form, Row } from 'react-bootstrap';
+import { useState } from 'react';
+import { Alert, Card, Col, Container, Button, Form, Row } from 'react-bootstrap';
 import { changePassword } from '@/lib/userActions';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
@@ -19,6 +20,7 @@ type ChangePasswordForm = {
 /** The change password page. */
 const ChangePassword = () => {
   const { data: session, status } = useSession();
+  const [changePasswordError, setChangePasswordError] = useState('');
   const email = session?.user?.email || '';
   const validationSchema = Yup.object().shape({
     oldpassword: Yup.string().required('Password is required'),
@@ -41,10 +43,20 @@ const ChangePassword = () => {
   });
 
   const onSubmit = async (data: ChangePasswordForm) => {
-    // console.log(JSON.stringify(data, null, 2));
-    await changePassword({ email, ...data });
-    await swal('Password Changed', 'Your password has been changed', 'success', { timer: 2000 });
-    reset();
+    setChangePasswordError('');
+    try {
+      const result = await changePassword({ email, ...data });
+      if (!result.success) {
+        setChangePasswordError(result.message);
+        return;
+      }
+      await swal('Password Changed', 'Your password has been changed', 'success', { timer: 2000 });
+      reset();
+    } catch (error) {
+      setChangePasswordError(
+        error instanceof Error ? error.message : 'Unable to change password.',
+      );
+    }
   };
 
   if (status === 'loading') {
@@ -55,13 +67,18 @@ const ChangePassword = () => {
     <main>
       <Container>
         <Row className="justify-content-center">
-          <Col xs={5}>
+          <Col xs={12} sm={8} md={6} lg={5}>
             <h1 className="text-center">Change Password</h1>
             <Card>
               <Card.Body>
+                {changePasswordError && (
+                  <Alert role="alert" variant="danger">
+                    {changePasswordError}
+                  </Alert>
+                )}
                 <Form onSubmit={handleSubmit(onSubmit)}>
                   <Form.Group className="form-group">
-                    <Form.Label>Old Passord</Form.Label>
+                    <Form.Label>Old Password</Form.Label>
                     <input
                       type="password"
                       {...register('oldpassword')}

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Container, Table } from 'react-bootstrap';
 import RemoveClassForm from '@/components/RemoveClassForm';
-import { formatCourseNumber } from '@/lib/class-format';
+import { formatCourseNumber, formatSectionNumber } from '@/lib/class-format';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
 
@@ -28,7 +28,7 @@ const ClassesPage = async () => {
       <Container className="py-4">
         <div className="d-flex align-items-center justify-content-between mb-3">
           <h1 className="mb-0">My Classes</h1>
-          <Link className="btn btn-primary" href="/classes/add">
+          <Link className="btn btn-green" href="/classes/add">
             Add Class
           </Link>
         </div>
@@ -54,7 +54,7 @@ const ClassesPage = async () => {
                   </td>
                   <td>{formatCourseNumber(offering.course.crsenumb)}</td>
                   <td>{offering.crn}</td>
-                  <td>{offering.seqnumb}</td>
+                  <td>{formatSectionNumber(offering.seqnumb)}</td>
                   <td>{offering.lastName ?? 'Not listed'}</td>
                   <td>
                     <RemoveClassForm id={id} />
@@ -66,7 +66,9 @@ const ClassesPage = async () => {
         ) : (
           <p>
             You have not added any classes yet.{' '}
-            <Link href="/classes/add">Search the catalog</Link>.
+            <Link className="btn btn-green btn-sm ms-1" href="/classes/add">
+              Search the catalog
+            </Link>
           </p>
         )}
       </Container>
